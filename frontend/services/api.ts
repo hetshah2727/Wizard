@@ -3,7 +3,9 @@ import type { Annotation, PublicConfig, Report, ReportList, ReportStats } from "
 export const BACKEND_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export function wsUrl(path = "/ws/agent"): string {
-  return BACKEND_URL.replace(/^http/, "ws") + path;
+  // BACKEND_URL may be relative (e.g. "/Jarvis" behind a reverse proxy); resolve it against the page origin.
+  const base = BACKEND_URL.startsWith("http") ? BACKEND_URL : `${window.location.origin}${BACKEND_URL}`;
+  return base.replace(/^http/, "ws") + path;
 }
 
 /** Turn a backend-relative URL ("/api/reports/..") into an absolute one. */

@@ -98,7 +98,7 @@ export function useMicrophone(onFrame: (buf: ArrayBuffer) => void) {
         ctx = new AudioContext();
         source = ctx.createMediaStreamSource(stream);
       }
-      await ctx.audioWorklet.addModule("/worklets/pcm-recorder.worklet.js");
+      await ctx.audioWorklet.addModule(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/worklets/pcm-recorder.worklet.js`);
       const node = new AudioWorkletNode(ctx, "pcm-recorder", { numberOfInputs: 1, numberOfOutputs: 0 });
       node.port.onmessage = (e: MessageEvent) => {
         const d = e.data as { type: string; buffer?: ArrayBuffer; rms?: number };
