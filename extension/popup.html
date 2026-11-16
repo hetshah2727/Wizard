@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body{margin:0;width:270px;font:13px/1.45 "Segoe UI",system-ui,sans-serif;color:#0f172a}
+  header{padding:12px 14px;color:#fff;background:linear-gradient(120deg,#4f46e5,#7c3aed 60%,#db2777);font-weight:600}
+  ul{list-style:none;margin:0;padding:10px 14px}
+  li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9}
+  .ok{color:#059669;font-weight:600}.no{color:#dc2626;font-weight:600}.muted{color:#64748b}
+  .row{padding:4px 14px 14px;display:flex;gap:8px}
+  button{flex:1;border:0;border-radius:8px;padding:8px;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer}
+  button.secondary{background:#eef2ff;color:#3730a3}
+  p{margin:0 14px 10px;color:#64748b;font-size:12px}
+</style>
+</head>
+<body>
+<header>✨ Visual Agent</header>
+<ul>
+  <li><span>Backend (localhost:8000)</span><span id="backend" class="muted">…</span></li>
+  <li><span>Agent</span><span id="agent" class="muted">…</span></li>
+  <li><span>Tab shared</span><span id="sharing" class="muted">…</span></li>
+  <li><span>State</span><span id="state" class="muted">…</span></li>
+</ul>
+<p id="hint"></p>
+<div class="row">
+  <button id="inject">Show on this tab</button>
+  <button id="open" class="secondary">Open agent</button>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

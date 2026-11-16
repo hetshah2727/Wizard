@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.local
+frontend/.env.local
+
+# python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node / next
+frontend/node_modules/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+
+# runtime data (screenshots, database, downloaded models)
+storage/*
+!storage/reports/
+storage/reports/*
+!storage/reports/.gitkeep

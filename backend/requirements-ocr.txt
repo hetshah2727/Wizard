@@ -1,0 +1,4 @@
+# Optional local OCR fallback (large download, CPU).
+# Install after requirements.txt:  pip install -r requirements-ocr.txt
+paddlepaddle>=3.0.0
+paddleocr>=3.0.0

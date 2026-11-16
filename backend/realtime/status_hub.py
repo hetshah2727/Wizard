@@ -1,0 +1,127 @@
+"""Read-only broadcast of agent status for the on-page overlay (browser extension).
+
+The extension shows an agent logo docked on the side of the page being
+captured. It subscribes to /ws/status and receives a small subset of agent
+events (state, wake/speech activity, transcript) — never audio or images.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from config import settings
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+EXPECTED_EXTENSION_VERSION = "1.1.0"
+
+FORWARDED = {
+    "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",
+    "transcription.result", "screenshot.request", "draft.ready", "error", "agent.say",
+}
+
+
+class StatusHub:
+    def __init__(self) -> None:
+        self._subs: set[WebSocket] = set()
+        self._versions: dict[int, str] = {}
+        self._last: dict = {"type": "agent.stopped"}
+        self._active_sessions = 0
+
+    def _slim(self, event: dict) -> dict | None:
+        t = event.get("type")
+        if t not in FORWARDED:
+            return None
+        if t == "draft.ready":  # don't push the full report
+            r = event.get("report", {})
+            return {"type": t, "annotations": len(r.get("annotations", [])), "title": r.get("title", ""),
+                    "analysis_status": (event.get("analysis") or {}).get("status")}
+        if t == "transcription.result":
+            return {"type": t, "text": event.get("text", "")}
+        if t == "agent.say":
+            return {"type": t, "text": event.get("text", "")}
+        return dict(event)
+
+    async def publish(self, event: dict) -> None:
+        slim = self._slim(event)
+        if slim is None:
+            return
+        slim["ts"] = time.time()
+        if slim["type"] == "agent.state":
+            self._last = slim
+        await self._broadcast(slim)
+
+    async def session_opened(self) -> None:
+        self._active_sessions += 1
+
+    async def session_closed(self) -> None:
+        self._active_sessions = max(0, self._active_sessions - 1)
+        if self._active_sessions == 0:
+            self._last = {"type": "agent.stopped", "ts": time.time()}
+            await self._broadcast(self._last)
+
+    async def _broadcast(self, payload: dict) -> None:
+        if not self._subs:
+            return
+        text = json.dumps(payload, default=str)
+        dead = []
+        for ws in list(self._subs):
+            try:
+                await asyncio.wait_for(ws.send_text(text), timeout=2)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.unsubscribe(ws)
+
+    def info(self) -> dict:
+        versions = sorted(set(self._versions.values()))
+        return {"connected": len(self._subs), "versions": versions, "expected_version": EXPECTED_EXTENSION_VERSION,
+                "outdated": bool(versions) and EXPECTED_EXTENSION_VERSION not in versions}
+
+    async def subscribe(self, ws: WebSocket) -> None:
+        self._subs.add(ws)
+        self._versions[id(ws)] = ws.query_params.get("v") or "1.0.0"
+        await ws.send_text(json.dumps(self._last, default=str))
+
+    def unsubscribe(self, ws: WebSocket) -> None:
+        self._subs.discard(ws)
+        self._versions.pop(id(ws), None)
+
+
+hub = StatusHub()
+
+
+def _origin_allowed(origin: str | None) -> bool:
+    if not origin:
+        return True  # non-browser clients
+    return origin in settings.cors_origin_list or origin.startswith(("chrome-extension://", "moz-extension://"))
+
+
+@router.websocket("/ws/status")
+async def status_ws(ws: WebSocket) -> None:
+    if not _origin_allowed(ws.headers.get("origin")):
+        await ws.close(code=1008, reason="Origin not allowed")
+        return
+    await ws.accept()
+    await hub.subscribe(ws)
+    try:
+        while True:  # keep-alive pings from the extension; content is ignored
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        hub.unsubscribe(ws)
+
+
+@router.get("/api/overlay")
+def overlay_status():
+    """Is the on-page assistant (browser extension) connected, and is it up to date?"""
+    return hub.info()
