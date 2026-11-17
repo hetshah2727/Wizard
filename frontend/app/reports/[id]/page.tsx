@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import AnnotationEditor from "@/components/AnnotationEditor";
 import { formatDate } from "@/components/ReportCard";
 import ReportImage from "@/components/ReportImage";
-import { ArrowLeft, Columns, Download, Pencil, Trash } from "@/components/icons";
+import { ArrowLeft, ChevronRight, Columns, Download, Pencil, Trash } from "@/components/icons";
+import { prefersReducedMotion, Segmented } from "@/components/motion";
 import type { Annotation, Report } from "@/lib/types";
 import { api, assetUrl, downloadUrl, stripAnnotation } from "@/services/api";
 
@@ -15,13 +16,35 @@ type View = "annotated" | "original" | "compare";
 /** Drag the handle to wipe between the original and the annotated screenshot. */
 function CompareSlider({ before, after, alt }: { before: string; after: string; alt: string }) {
   const [pos, setPos] = useState(50);
+  const [dragging, setDragging] = useState(false);
+  const [peeking, setPeeking] = useState(true);
+  // one gentle sweep on open, so it's obvious the divider moves
+  useEffect(() => {
+    if (prefersReducedMotion()) return setPeeking(false);
+    const seq = [35, 65, 50];
+    const timers = seq.map((p, i) => setTimeout(() => setPos(p), 250 + i * 420));
+    timers.push(setTimeout(() => setPeeking(false), 250 + seq.length * 420));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  const ease = peeking ? "transition-all duration-[400ms] ease-[var(--ease-out)]" : "";
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line select-none" data-testid="compare">
+    <div className="fade-up group relative overflow-hidden rounded-lg border border-line select-none" data-testid="compare">
       <ReportImage src={after} alt={`${alt} — annotated`} className="block w-full" />
-      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
+      <div className={`absolute inset-0 overflow-hidden ${ease}`} style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         <ReportImage src={before} alt={`${alt} — original`} className="block w-full" />
       </div>
-      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.2)]" style={{ left: `${pos}%` }} />
+      <div className={`pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.2)] ${ease}`} style={{ left: `${pos}%` }}>
+        <span
+          className={`absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[#0a3d62] shadow-[0_2px_8px_rgba(0,0,0,.3)] transition-transform duration-200 group-focus-within:ring-3 group-focus-within:ring-accent ${
+            dragging ? "scale-110" : "group-hover:scale-105"
+          }`}
+          aria-hidden="true"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m9 6-6 6 6 6M15 6l6 6-6 6" />
+          </svg>
+        </span>
+      </div>
       <span className="pointer-events-none absolute top-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">Original</span>
       <span className="pointer-events-none absolute top-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">Annotated</span>
       <input
@@ -29,7 +52,16 @@ function CompareSlider({ before, after, alt }: { before: string; after: string; 
         min={0}
         max={100}
         value={pos}
-        onChange={(e) => setPos(Number(e.target.value))}
+        onChange={(e) => {
+          setPeeking(false);
+          setPos(Number(e.target.value));
+        }}
+        onPointerDown={() => {
+          setPeeking(false);
+          setDragging(true);
+        }}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
         aria-label="Compare original and annotated"
         className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
       />
@@ -120,16 +152,32 @@ export default function ReportDetailPage() {
       </div>
     );
   }
-  if (!report) return <p className="text-[13px] text-faint">Loading report…</p>;
+  if (!report)
+    return (
+      <div className="space-y-5" aria-busy="true" aria-label="Loading report" data-testid="detail-skeleton">
+        <div className="space-y-2">
+          <span className="skeleton block h-3 w-16 rounded-md" />
+          <span className="skeleton block h-7 w-2/5 rounded-md" />
+          <span className="skeleton block h-3 w-28 rounded-md" />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <span className="skeleton block aspect-video rounded-xl" />
+          <div className="space-y-4">
+            <span className="skeleton block h-40 rounded-xl" />
+            <span className="skeleton block h-24 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    );
 
   const annotated = assetUrl(report.annotated_url);
   const original = assetUrl(report.original_url);
 
   return (
-    <div className="space-y-5">
+    <div className="page-enter space-y-5">
       <div>
-        <Link href="/reports" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-fg">
-          <ArrowLeft size={14} /> Reports
+        <Link href="/reports" className="group inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-fg">
+          <ArrowLeft size={14} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Reports
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -153,7 +201,7 @@ export default function ReportDetailPage() {
               </button>
             ) : null}
             {confirmDelete ? (
-              <div className="flex items-center gap-2" role="group" aria-label="Confirm delete">
+              <div className="slide-in-right flex items-center gap-2" role="group" aria-label="Confirm delete">
                 <span className="text-[13px] text-muted">Delete permanently?</span>
                 <button className="btn-danger btn-sm" disabled={busy} onClick={() => void remove()} autoFocus>
                   Delete
@@ -163,7 +211,7 @@ export default function ReportDetailPage() {
                 </button>
               </div>
             ) : (
-              <button className="btn-icon" aria-label="Delete report" onClick={() => setConfirmDelete(true)}>
+              <button className="btn-icon hover:bg-danger-soft hover:text-danger" aria-label="Delete report" onClick={() => setConfirmDelete(true)}>
                 <Trash />
               </button>
             )}
@@ -172,7 +220,7 @@ export default function ReportDetailPage() {
       </div>
 
       {message ? (
-        <div role="status" className="rounded-lg bg-subtle px-4 py-2.5 text-[13px] text-fg">
+        <div role="status" key={message} className="fade-up rounded-lg bg-subtle px-4 py-2.5 text-[13px] text-fg">
           {message}
         </div>
       ) : null}
@@ -180,7 +228,7 @@ export default function ReportDetailPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="card p-4" aria-label="Screenshot">
           {editing ? (
-            <>
+            <div className="fade-up">
               <label className="label" htmlFor="edit-title">
                 Title
               </label>
@@ -207,35 +255,30 @@ export default function ReportDetailPage() {
                   {busy ? "Saving…" : "Save changes"}
                 </button>
               </div>
-            </>
+            </div>
           ) : (
             <>
-              <div className="mb-3 inline-flex rounded-lg border border-line p-0.5" role="tablist" aria-label="Screenshot view">
-                {(
-                  [
-                    ["annotated", "Annotated"],
-                    ["original", "Original"],
-                    ["compare", "Compare"],
-                  ] as [View, string][]
-                ).map(([v, l]) => (
-                  <button
-                    key={v}
-                    role="tab"
-                    aria-selected={view === v}
-                    onClick={() => setView(v)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                      view === v ? "bg-ink text-ink-fg" : "text-muted hover:text-fg"
-                    }`}
-                  >
-                    {v === "compare" ? <Columns size={13} /> : null}
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                className="mb-3"
+                label="Screenshot view"
+                value={view}
+                onChange={setView}
+                items={[
+                  { id: "annotated", label: "Annotated" },
+                  { id: "original", label: "Original" },
+                  { id: "compare", label: "Compare", icon: <Columns size={13} /> },
+                ]}
+              />
               {view === "compare" ? (
                 <CompareSlider before={original} after={annotated} alt={report.title} />
               ) : (
-                <a href={view === "annotated" ? annotated : original} target="_blank" rel="noreferrer" className="block">
+                <a
+                  key={view}
+                  href={view === "annotated" ? annotated : original}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="fade-up block overflow-hidden rounded-lg transition-shadow hover:shadow-[var(--shadow-hover)]"
+                >
                   <ReportImage
                     src={view === "annotated" ? annotated : original}
                     alt={`${view === "annotated" ? "Annotated" : "Original"} screenshot`}
@@ -262,9 +305,9 @@ export default function ReportDetailPage() {
           <section className="card p-4">
             <p className="label mb-2">Markup</p>
             {report.annotations.length ? (
-              <ol className="space-y-2.5">
+              <ol className="stagger -mx-2 space-y-0.5">
                 {report.annotations.map((a, i) => (
-                  <li key={a.id ?? i} className="flex gap-2.5 text-sm">
+                  <li key={a.id ?? i} className="flex gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-subtle" style={{ "--i": i } as React.CSSProperties}>
                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white" style={{ background: a.color }}>
                       {i + 1}
                     </span>
@@ -299,8 +342,9 @@ export default function ReportDetailPage() {
             </div>
           </section>
 
-          <details className="card group">
-            <summary className="cursor-pointer list-none px-4 py-3 text-[13px] font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+          <details className="card group collapsible">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13px] font-medium text-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+              <ChevronRight size={14} className="transition-transform duration-300 group-open:rotate-90" />
               Technical details
             </summary>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-line px-4 py-3 text-xs">

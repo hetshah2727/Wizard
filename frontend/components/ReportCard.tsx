@@ -19,23 +19,25 @@ export function relativeDate(iso: string): string {
 }
 
 /** One report as a scannable list row: thumbnail, title, requested change, when, status. */
-export default function ReportRow({ report }: { report: ReportSummary }) {
+export default function ReportRow({ report, index = 0 }: { report: ReportSummary; index?: number }) {
   return (
-    <li>
+    <li style={{ "--i": index } as React.CSSProperties}>
       <Link
         href={`/reports/${report.id}`}
-        className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-subtle sm:px-5"
+        className="row-interactive group relative flex items-center gap-4 px-4 py-3 transition-colors duration-200 hover:bg-subtle active:bg-secondary sm:px-5"
         data-testid="report-row"
       >
+        {/* accent bar slides in on hover */}
+        <span className="absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-300 group-hover:scale-y-100" aria-hidden="true" />
         <ReportImage
           src={assetUrl(report.annotated_url)}
           alt=""
           compact
-          className="h-12 w-20 shrink-0 rounded-md border border-line object-cover object-top"
+          className="row-thumb h-12 w-20 shrink-0 rounded-md border border-line object-cover object-top"
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-medium text-fg">{report.title}</p>
+            <p className="truncate text-sm font-medium text-fg transition-colors group-hover:text-primary">{report.title}</p>
             {report.status === "draft" ? (
               <span className="shrink-0 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
             ) : null}
@@ -48,7 +50,7 @@ export default function ReportRow({ report }: { report: ReportSummary }) {
             {report.annotation_count} mark{report.annotation_count === 1 ? "" : "s"}
           </p>
         </div>
-        <ChevronRight className="shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
+        <ChevronRight className="shrink-0 text-faint transition-transform duration-300 group-hover:translate-x-1 group-hover:text-primary" />
       </Link>
     </li>
   );

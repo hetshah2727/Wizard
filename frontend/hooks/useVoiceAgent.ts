@@ -29,6 +29,8 @@ export interface Toast {
   level: "info" | "warning" | "error" | "success";
   message: string;
   actions?: ToastAction[];
+  /** ms until it dismisses itself (the toast runs the timer so hovering can pause it) */
+  duration: number;
 }
 
 export interface TranscriptInfo {
@@ -97,8 +99,8 @@ export function useVoiceAgent() {
   // ------------------------------------------------------------------ helpers
   const toast = useCallback((level: Toast["level"], message: string, actions?: ToastAction[]) => {
     const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, level, message, actions }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), level === "error" ? 8000 : actions ? 7000 : 5000);
+    const duration = level === "error" ? 8000 : actions ? 7000 : 5000;
+    setToasts((t) => [...t.slice(-3), { id, level, message, actions, duration }]);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 

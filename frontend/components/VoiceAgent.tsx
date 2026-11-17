@@ -5,6 +5,7 @@ import { useAgent } from "@/context/AgentContext";
 import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
 import { Orb, STATE_META, StepProgress } from "./AgentStatus";
 import { Alert, Mic, Play, Refresh, Send, Settings, Stop, X } from "./icons";
+import { useHotkey } from "./motion";
 
 const EXAMPLES = [
   "circle the Save button — it should be bigger",
@@ -36,10 +37,12 @@ function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-line-strong"}`}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors duration-300 active:[&>span]:w-5 ${checked ? "bg-accent" : "bg-line-strong"}`}
       >
         <span
-          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left] ${checked ? "left-[18px]" : "left-0.5"}`}
+          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[transform,width] duration-300 ease-[var(--ease-spring)] ${
+            checked ? "translate-x-4" : "translate-x-0"
+          }`}
         />
       </button>
     </div>
@@ -74,13 +77,13 @@ function SettingsPopover() {
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
       >
-        <Settings />
+        <Settings className={`transition-transform duration-500 ease-[var(--ease-out)] ${open ? "rotate-90" : ""}`} />
       </button>
       {open ? (
         <div
           role="dialog"
           aria-label="Session settings"
-          className="fade-up absolute top-11 right-0 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-4"
+          className="menu-in absolute top-11 right-0 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-4"
           style={{ boxShadow: "var(--shadow-pop)" }}
         >
           <p className="mb-1 text-[13px] font-semibold text-fg">Settings</p>
@@ -118,13 +121,13 @@ function SettingsPopover() {
   );
 }
 
-function ConversationLog() {
+function ConversationLog({ thinking }: { thinking: boolean }) {
   const { chat, running } = useAgent();
   const endRef = useRef<HTMLDivElement>(null);
   const [ex, setEx] = useState(0);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [chat.length]);
+  }, [chat.length, thinking]);
   useEffect(() => {
     if (chat.length) return;
     const t = setInterval(() => setEx((i) => (i + 1) % EXAMPLES.length), 4000);
@@ -143,7 +146,7 @@ function ConversationLog() {
   return (
     <div className="max-h-72 space-y-2 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
       {chat.map((t) => (
-        <div key={t.id} className={`fade-up flex ${t.role === "user" ? "justify-end" : "justify-start"}`}>
+        <div key={t.id} className={`flex ${t.role === "user" ? "slide-in-right justify-end" : "slide-in-left justify-start"}`}>
           <div
             className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
               t.role === "user" ? "rounded-br-md bg-ink text-ink-fg" : "rounded-bl-md bg-subtle text-fg"
@@ -153,6 +156,15 @@ function ConversationLog() {
           </div>
         </div>
       ))}
+      {thinking ? (
+        <div className="slide-in-left flex justify-start" data-testid="typing">
+          <div className="typing rounded-2xl rounded-bl-md bg-subtle px-3.5 py-2.5 text-faint" aria-label="Jarvis is working">
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+      ) : null}
       <div ref={endRef} />
     </div>
   );
@@ -229,7 +241,7 @@ function Problem() {
   }
   if (!text) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
+    <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
       <Alert className="shrink-0 text-danger" />
       <span className="min-w-0 flex-1">{text}</span>
       {fix}
@@ -248,16 +260,42 @@ export default function VoiceAgent() {
   const status = !a.running ? "Not started" : a.socketStatus === "connecting" ? "Connecting" : meta.label;
   const canRecord =
     a.running && (a.listening || a.agentState === "AWAITING_CONFIRMATION" || a.agentState === "WAITING_FOR_WAKE_WORD");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputLocked = !a.running || busy || recording;
+  // "/" jumps to the command box
+  useHotkey(
+    "/",
+    (e) => {
+      e.preventDefault();
+      inputRef.current?.focus();
+    },
+    !inputLocked,
+  );
+  const level = a.running && a.mic.status === "active" ? a.mic.level : undefined;
+  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} />;
 
   return (
     <section className="card" aria-labelledby="session-title" data-testid="session-card">
       <div className="flex flex-wrap items-center gap-4 p-5">
-        <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} />
+        {/* the orb doubles as a push-to-talk button once a session is live */}
+        {recording ? (
+          <button type="button" className="orb-button" onClick={a.recordStop} aria-label="Finish speaking" title="Finish speaking">
+            {orb}
+          </button>
+        ) : canRecord ? (
+          <button type="button" className="orb-button" onClick={a.recordStart} aria-label="Talk to Jarvis" title="Talk to Jarvis">
+            {orb}
+          </button>
+        ) : (
+          orb
+        )}
         <div className="min-w-0 flex-1 basis-48">
           <h2 id="session-title" className="text-[15px] font-semibold text-heading" aria-live="polite" data-testid="session-status">
-            {status}
+            <span key={status} className="fade-up inline-block">
+              {status}
+            </span>
           </h2>
-          <p className="text-[13px] text-muted" data-testid="next-step">
+          <p key={nextStep(a)} className="fade-up text-[13px] text-muted" data-testid="next-step">
             {nextStep(a)}
           </p>
         </div>
@@ -267,7 +305,7 @@ export default function VoiceAgent() {
               <Stop size={14} /> Stop
             </button>
           ) : (
-            <button className="btn-primary" onClick={() => void a.start()} disabled={!secure}>
+            <button className={`btn-primary ${secure ? "attention" : ""}`} onClick={() => void a.start()} disabled={!secure}>
               <Play size={14} /> Start session
             </button>
           )}
@@ -284,9 +322,9 @@ export default function VoiceAgent() {
       </div>
 
       <div className="mt-4 border-t border-line">
-        <ConversationLog />
+        <ConversationLog thinking={busy} />
         {a.command ? (
-          <p className="border-t border-line px-5 py-2 text-xs text-faint" data-testid="understood">
+          <p key={a.command.annotation_type + (a.command.target ?? "")} className="fade-up border-t border-line px-5 py-2 text-xs text-faint" data-testid="understood">
             Understood: <span className="text-muted">{a.command.annotation_type}</span>
             {a.command.target ? (
               <>
@@ -305,7 +343,7 @@ export default function VoiceAgent() {
       </div>
 
       <form
-        className="flex items-center gap-2 border-t border-line p-3"
+        className="flex items-center gap-2 border-t border-line p-3 transition-colors focus-within:bg-subtle/60"
         onSubmit={(e) => {
           e.preventDefault();
           a.sendText(text);
@@ -314,7 +352,8 @@ export default function VoiceAgent() {
       >
         {a.running ? (
           recording ? (
-            <button type="button" className="btn-icon bg-accent text-accent-fg hover:bg-accent-hover hover:text-accent-fg" onClick={a.recordStop} aria-label="Stop recording">
+            <button type="button" className="btn-icon pop relative bg-accent text-accent-fg hover:bg-accent-hover hover:text-accent-fg" onClick={a.recordStop} aria-label="Stop recording">
+              <span className="absolute inset-0 animate-ping rounded-lg bg-accent/40" aria-hidden="true" />
               <Stop size={14} />
             </button>
           ) : (
@@ -328,6 +367,7 @@ export default function VoiceAgent() {
         </label>
         <input
           id="command-input"
+          ref={inputRef}
           className="input border-transparent bg-transparent focus:border-accent"
           placeholder={
             !a.running
@@ -341,15 +381,24 @@ export default function VoiceAgent() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
-          disabled={!a.running || busy || recording}
+          disabled={inputLocked}
         />
+        {!inputLocked && !text ? (
+          <kbd className="pointer-events-none hidden rounded border border-line bg-subtle px-1.5 py-px font-sans text-[11px] text-faint sm:inline" aria-hidden="true">
+            /
+          </kbd>
+        ) : null}
         {busy || recording ? (
-          <button type="button" className="btn-ghost btn-sm" onClick={a.cancel}>
+          <button type="button" className="btn-ghost btn-sm fade-up" onClick={a.cancel}>
             <X size={14} /> Cancel
           </button>
         ) : null}
-        <button className="btn-icon" disabled={!a.running || busy || recording || !text.trim()} aria-label="Send command">
-          <Send />
+        <button
+          className={`btn-icon ${text.trim() && !inputLocked ? "bg-primary text-primary-fg hover:bg-primary-hover hover:text-primary-fg" : ""}`}
+          disabled={inputLocked || !text.trim()}
+          aria-label="Send command"
+        >
+          <Send className={`transition-transform duration-300 ${text.trim() && !inputLocked ? "translate-x-px -translate-y-px" : ""}`} />
         </button>
       </form>
     </section>

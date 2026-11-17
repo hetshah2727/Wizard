@@ -20,9 +20,9 @@ export default function Diagnostics() {
   const ext = useLocalExtension();
   const vision = a.config?.vision;
   return (
-    <details className="group card" data-testid="diagnostics">
+    <details className="group card collapsible" data-testid="diagnostics">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-sm font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="transition-transform group-open:rotate-90" />
+        <ChevronRight className="transition-transform duration-300 group-open:rotate-90" />
         Diagnostics
       </summary>
       <div className="grid gap-6 border-t border-line p-5 md:grid-cols-2">

@@ -26,18 +26,23 @@ export default function ScreenCapture() {
           Shared tab
         </h2>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-muted" data-testid="share-status">
-          <span className={`h-2 w-2 rounded-full ${screen.isSharing ? "bg-success-solid" : "bg-line-strong"}`} aria-hidden="true" />
-          {screen.isSharing ? "Sharing" : screen.status === "requesting" ? "Choose a tab…" : "Not sharing"}
+          <span className="relative grid h-2 w-2" aria-hidden="true">
+            {screen.isSharing ? <span className="absolute inset-0 animate-ping rounded-full bg-success-solid/50" /> : null}
+            <span className={`relative h-2 w-2 rounded-full transition-colors duration-300 ${screen.isSharing ? "bg-success-solid" : "bg-line-strong"}`} />
+          </span>
+          <span key={screen.isSharing ? "on" : screen.status} className="fade-up">
+            {screen.isSharing ? "Sharing" : screen.status === "requesting" ? "Choose a tab…" : "Not sharing"}
+          </span>
         </span>
       </div>
 
       <div className="relative mx-5 aspect-video overflow-hidden rounded-lg bg-stage">
         {screen.isSharing ? (
-          <video ref={videoRef} muted playsInline className="h-full w-full object-contain" aria-label="Live preview of the shared tab" />
+          <video ref={videoRef} muted playsInline className="fade-in h-full w-full object-contain" aria-label="Live preview of the shared tab" />
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
-            <div>
-              <Monitor size={22} className="mx-auto text-zinc-500" />
+            <div className="fade-up">
+              <Monitor size={22} className="float mx-auto text-zinc-500" />
               <p className="mt-2 text-[13px] text-zinc-400">
                 {!secure || !screen.supported
                   ? "Screen sharing needs the secure version of this page in Chrome, Edge or Firefox."
@@ -76,14 +81,15 @@ export default function ScreenCapture() {
 
       {lastShot ? (
         <a
+          key={lastShot.at}
           href={lastShot.url}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-3 border-t border-line px-5 py-3 hover:bg-subtle"
+          className="row-interactive fade-up flex items-center gap-3 border-t border-line px-5 py-3 transition-colors hover:bg-subtle"
           data-testid="last-capture"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lastShot.url} alt="Last capture" className="h-10 w-16 rounded border border-line object-cover object-top" />
+          <img src={lastShot.url} alt="Last capture" className="row-thumb pop h-10 w-16 rounded border border-line object-cover object-top" />
           <span className="text-[13px] text-muted">
             Last capture · {new Date(lastShot.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </span>

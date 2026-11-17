@@ -10,8 +10,8 @@ export default function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="px-6 py-12 text-center" data-testid="empty-state">
-      <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-subtle text-faint">
+    <div className="fade-up px-6 py-12 text-center" data-testid="empty-state">
+      <span className="float mx-auto grid h-11 w-11 place-items-center rounded-full bg-subtle text-faint">
         <Mark className="scale-125" />
       </span>
       <p className="mt-3 text-sm font-medium text-fg">{title}</p>

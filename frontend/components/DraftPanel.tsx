@@ -71,10 +71,14 @@ export default function DraftPanel() {
       <div className="flex flex-wrap items-start gap-4 border-b border-line px-5 py-4">
         <div className="min-w-0 flex-1 basis-64">
           <p id="draft-title" className="flex items-center gap-2 text-[13px] font-medium text-warn">
-            <span className="h-2 w-2 rounded-full bg-warn-solid" aria-hidden="true" /> Draft — review before saving
+            <span className="relative grid h-2 w-2" aria-hidden="true">
+              <span className="absolute inset-0 animate-ping rounded-full bg-warn-solid/60" />
+              <span className="relative h-2 w-2 rounded-full bg-warn-solid" />
+            </span>{" "}
+            Draft — review before saving
           </p>
           <input
-            className="mt-1 w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 -ml-1 text-lg font-semibold text-fg outline-none hover:border-line focus:border-accent"
+            className="mt-1 -ml-1 w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-lg font-semibold text-fg outline-none transition-colors hover:border-line hover:bg-subtle/60 focus:border-accent focus:bg-surface"
             value={a.draftTitle}
             maxLength={200}
             onChange={(e) => a.setDraftTitle(e.target.value)}
@@ -84,7 +88,7 @@ export default function DraftPanel() {
         </div>
         <div className="flex items-center gap-2">
           {confirmDiscard ? (
-            <div className="flex items-center gap-2" role="group" aria-label="Confirm discard">
+            <div className="slide-in-right flex items-center gap-2" role="group" aria-label="Confirm discard">
               <span className="text-[13px] text-muted">Discard this draft?</span>
               <button className="btn-danger btn-sm" onClick={() => void a.discardDraft()} autoFocus>
                 Discard
@@ -107,8 +111,8 @@ export default function DraftPanel() {
       </div>
 
       {analysis ? (
-        <div className={`flex items-start gap-2 px-5 py-2.5 text-[13px] ${ok ? "bg-success-soft" : "bg-warn-soft"}`}>
-          {ok ? <Check size={15} className="mt-0.5 shrink-0 text-success" /> : <Alert size={15} className="mt-0.5 shrink-0 text-warn" />}
+        <div key={analysis.status} className={`fade-up flex items-start gap-2 px-5 py-2.5 text-[13px] ${ok ? "bg-success-soft" : "bg-warn-soft"}`}>
+          {ok ? <Check size={15} className="pop mt-0.5 shrink-0 text-success" /> : <Alert size={15} className="mt-0.5 shrink-0 text-warn" />}
           <p className="text-fg">
             <b className="font-medium">{STATUS_TEXT[analysis.status] ?? analysis.status}</b>
             {analysis.message ? <span className="text-muted"> — {analysis.message}</span> : null}

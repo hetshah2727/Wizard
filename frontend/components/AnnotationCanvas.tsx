@@ -361,7 +361,7 @@ export default function AnnotationCanvas({
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        className="block rounded-lg border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="fade-in block rounded-lg border border-line outline-none transition-shadow focus-visible:ring-3 focus-visible:ring-accent"
         style={{ cursor: readOnly ? "default" : drag?.kind === "move" ? "grabbing" : hoverCursor, touchAction: "none" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -371,7 +371,7 @@ export default function AnnotationCanvas({
         aria-label="Annotation editor. Drag on empty space to add a box; select a box to move or resize it; Delete removes it."
       />
       {imgError ? (
-        <div className="absolute inset-0 grid place-items-center text-sm text-red-600">Could not load screenshot.</div>
+        <div className="absolute inset-0 grid place-items-center text-sm text-danger">Could not load screenshot.</div>
       ) : null}
     </div>
   );

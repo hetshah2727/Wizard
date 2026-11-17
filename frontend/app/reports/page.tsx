@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import EmptyState from "@/components/EmptyState";
 import ReportRow from "@/components/ReportCard";
-import { Search } from "@/components/icons";
+import { Search, X } from "@/components/icons";
+import { RowSkeletons, Segmented, useCountUp, useHotkey } from "@/components/motion";
 import type { ReportSummary } from "@/lib/types";
 import { api } from "@/services/api";
 
@@ -24,6 +25,14 @@ export default function ReportsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [listKey, setListKey] = useState(""); // changes only when new results land, so they re-stagger
+  const shownTotal = useCountUp(total);
+  // "/" jumps to search
+  useHotkey("/", (e) => {
+    e.preventDefault();
+    searchRef.current?.focus();
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -31,6 +40,7 @@ export default function ReportsPage() {
       const r = await api.listReports({ status, q: query || undefined, limit: PAGE, offset });
       setItems(r.items);
       setTotal(r.total);
+      setListKey(`${status}|${query}|${offset}`);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -53,64 +63,88 @@ export default function ReportsPage() {
   }, [q]);
 
   return (
-    <div className="space-y-5">
+    <div className="page-enter space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-heading">Reports</h1>
         <p className="mt-1 text-sm text-muted" data-testid="report-total">
-          {total} {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
+          <span className="tabular-nums">{shownTotal}</span> {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
           {total === 1 ? "" : "s"}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label="Filter by status">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              role="tab"
-              aria-selected={status === f.id}
-              onClick={() => {
-                setStatus(f.id);
-                setOffset(0);
-              }}
-              className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                status === f.id ? "bg-ink text-ink-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          items={FILTERS}
+          value={status}
+          label="Filter by status"
+          onChange={(v) => {
+            setStatus(v);
+            setOffset(0);
+          }}
+        />
         <div className="relative max-w-sm flex-1 basis-56">
           <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <label htmlFor="report-search" className="sr-only">
             Search reports
           </label>
           <input
+            ref={searchRef}
             id="report-search"
             type="search"
-            className="input pl-9"
+            className="input pr-16 pl-9 [&::-webkit-search-cancel-button]:hidden"
             placeholder="Search title, words spoken or change"
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && q) {
+                e.preventDefault();
+                setQ("");
+              }
+            }}
             maxLength={200}
           />
+          {q ? (
+            <button
+              type="button"
+              className="pop absolute top-1/2 right-2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-faint transition-colors hover:bg-subtle hover:text-fg"
+              onClick={() => {
+                setQ("");
+                searchRef.current?.focus();
+              }}
+              aria-label="Clear search"
+            >
+              <X size={13} />
+            </button>
+          ) : (
+            <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-subtle px-1.5 py-px font-sans text-[11px] text-faint sm:block" aria-hidden="true">
+              /
+            </kbd>
+          )}
+          {loading && items.length ? (
+            <span className="absolute inset-x-3 -bottom-px h-0.5 overflow-hidden rounded-full" aria-hidden="true">
+              <span className="progress-indeterminate block h-full w-1/3 bg-accent" />
+            </span>
+          ) : null}
         </div>
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
+        <div role="alert" className="fade-up rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
           Couldn’t load reports: {error}
         </div>
       ) : null}
 
       <section className="card overflow-hidden">
         {loading && !items.length ? (
-          <p className="px-5 py-6 text-[13px] text-faint">Loading…</p>
+          <RowSkeletons count={5} />
         ) : items.length ? (
-          <ul className="divide-y divide-line" data-testid="report-list">
-            {items.map((r) => (
-              <ReportRow key={r.id} report={r} />
+          <ul
+            key={listKey}
+            className={`stagger divide-y divide-line transition-opacity duration-300 ${loading ? "opacity-60" : ""}`}
+            data-testid="report-list"
+          >
+            {items.map((r, i) => (
+              <ReportRow key={r.id} report={r} index={i} />
             ))}
           </ul>
         ) : query ? (

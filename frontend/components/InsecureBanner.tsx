@@ -9,7 +9,7 @@ export default function InsecureBanner() {
   if (secure) return null;
   const href = secureUrl();
   return (
-    <div role="alert" className="border-b border-line bg-warn-soft">
+    <div role="alert" className="fade-up border-b border-line bg-warn-soft">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm text-fg sm:px-6">
         <Lock className="shrink-0 text-warn" />
         <span className="flex-1">

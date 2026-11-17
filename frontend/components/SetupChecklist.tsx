@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
 import { useLocalExtension, useMicPermission, useOverlayStatus, useSecureContext, versionLess } from "@/hooks/useEnvironment";
 import { Check, ChevronDown, Download, Eye, Mic, Monitor, Puzzle } from "./icons";
+import { Reveal } from "./motion";
 
 const HIDE_KEY = "vva.setupHidden";
 const EXTENSION_ZIP = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/jarvis-extension.zip`;
@@ -126,6 +127,24 @@ export default function SetupChecklist() {
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
 
+  // Celebrate a step only when it flips to done while you watch (not on page load).
+  const prevDone = useRef<Record<string, boolean> | null>(null);
+  const [justDone, setJustDone] = useState<string[]>([]);
+  const doneKey = steps.map((x) => (x.done ? "1" : "0")).join("");
+  useEffect(() => {
+    const now = Object.fromEntries(steps.map((x) => [x.id, x.done]));
+    const before = prevDone.current;
+    prevDone.current = now;
+    // the first pass after load settles detection (extension, permissions) — don't celebrate it
+    if (!before || ext.state === "checking") return;
+    const flipped = steps.filter((x) => x.done && !before[x.id]).map((x) => x.id);
+    if (!flipped.length) return;
+    setJustDone((j) => [...j, ...flipped]);
+    const t = setTimeout(() => setJustDone((j) => j.filter((id) => !flipped.includes(id))), 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneKey, ext.state]);
+
   const toggle = () => {
     setOpen((v) => {
       try {
@@ -139,8 +158,8 @@ export default function SetupChecklist() {
 
   if (allDone && !open) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted" data-testid="setup-ready">
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-success-soft text-success">
+      <div className="fade-up flex items-center gap-2 text-sm text-muted" data-testid="setup-ready">
+        <span className="pop grid h-5 w-5 place-items-center rounded-full bg-success-soft text-success">
           <Check size={12} />
         </span>
         Ready — say “Hey Visual”.
@@ -151,7 +170,7 @@ export default function SetupChecklist() {
   return (
     <section className="card" aria-labelledby="setup-title" data-testid="setup-checklist">
       <button
-        className="flex w-full items-center gap-3 px-5 py-4 text-left"
+        className="group flex w-full items-center gap-3 rounded-xl px-5 py-4 text-left transition-colors hover:bg-subtle/60"
         onClick={toggle}
         aria-expanded={open}
         aria-controls="setup-steps"
@@ -160,38 +179,47 @@ export default function SetupChecklist() {
           <h2 id="setup-title" className="text-[15px] font-semibold text-heading">
             {allDone ? "You’re all set" : "Get ready"}
           </h2>
-          <p className="text-[13px] text-muted">
+          <p key={doneCount} className="fade-up text-[13px] text-muted">
             {allDone ? "Say “Hey Visual” to file your first bug." : `${doneCount} of ${steps.length} done`}
           </p>
         </div>
         <div className="hidden h-1.5 w-28 overflow-hidden rounded-full bg-subtle sm:block" aria-hidden="true">
-          <div className="h-full rounded-full bg-success-solid transition-[width] duration-500" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-success-solid transition-[width] duration-700 ease-[var(--ease-spring)]" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
         </div>
-        <ChevronDown className={`text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`text-faint transition-transform duration-300 group-hover:text-fg ${open ? "rotate-180" : ""}`} />
       </button>
 
-      {open ? (
-        <ol id="setup-steps" className="border-t border-line">
-          {steps.map((s) => (
-            <li key={s.id} className="border-b border-line last:border-b-0" data-testid={`step-${s.id}`} data-done={s.done}>
+      <Reveal open={open} id="setup-steps">
+        <ol className="stagger border-t border-line">
+          {steps.map((s, i) => (
+            <li
+              key={s.id}
+              className="border-b border-line transition-colors duration-500 last:border-b-0"
+              style={{ "--i": i } as React.CSSProperties}
+              data-testid={`step-${s.id}`}
+              data-done={s.done}
+            >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
                 <span
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-500 ${
                     s.done ? "bg-success-soft text-success" : "bg-subtle text-muted"
-                  }`}
+                  } ${justDone.includes(s.id) ? "ring-burst" : ""}`}
                 >
-                  {s.done ? <Check size={15} /> : s.icon}
+                  <span key={s.done ? "done" : "todo"} className={s.done ? "pop" : "fade-up"}>
+                    {s.done ? <Check size={15} /> : s.icon}
+                  </span>
                 </span>
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className={`text-sm font-medium ${s.done ? "text-muted line-through decoration-line-strong" : "text-fg"}`}>
+                  <p className={`text-sm font-medium transition-colors duration-500 ${s.done ? "text-muted line-through decoration-line-strong" : "text-fg"}`}>
                     {s.title}
                   </p>
                   {!s.done ? <p className="text-[13px] text-muted">{s.body}</p> : null}
                 </div>
-                {!s.done ? s.action : <span className="text-[13px] text-success">Done</span>}
+                {!s.done ? s.action : <span className="fade-up text-[13px] text-success">Done</span>}
               </div>
-              {s.id === "extension" && howTo && !s.done ? (
-                <ol className="mx-5 mb-4 ml-17 list-decimal space-y-1 rounded-lg bg-subtle py-3 pr-4 pl-8 text-[13px] text-muted" data-testid="install-steps">
+              {s.id === "extension" && !s.done ? (
+                <Reveal open={howTo}>
+                <ol className="mx-5 mb-4 list-decimal sm:ml-17 space-y-1 rounded-lg bg-subtle py-3 pr-4 pl-8 text-[13px] text-muted" data-testid="install-steps">
                   <li>Unzip the download into a folder you’ll keep.</li>
                   <li>
                     Open <code className="text-fg">chrome://extensions</code> and switch on <b className="text-fg">Developer mode</b>.
@@ -200,11 +228,12 @@ export default function SetupChecklist() {
                     Click <b className="text-fg">Load unpacked</b> and pick the unzipped folder. (Updating? Click the reload icon instead.)
                   </li>
                 </ol>
+                </Reveal>
               ) : null}
             </li>
           ))}
         </ol>
-      ) : null}
+      </Reveal>
     </section>
   );
 }

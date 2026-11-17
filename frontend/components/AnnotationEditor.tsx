@@ -51,7 +51,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
                 type="button"
                 aria-label={`Colour ${c}`}
                 onClick={() => setDrawColor(c)}
-                className={`h-6 w-6 rounded-full border-2 ${drawColor === c ? "border-fg" : "border-surface"}`}
+                className={`h-6 w-6 rounded-full border-2 transition-transform duration-200 ease-[var(--ease-spring)] hover:scale-115 active:scale-90 ${drawColor === c ? "scale-110 border-fg" : "border-surface"}`}
                 style={{ background: c }}
               />
             ))}
@@ -82,7 +82,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
                   <span className="truncate">
                     ? {i + 1}: {s.element} <span className="text-warn">({Math.round(s.confidence * 100)}%)</span>
                   </span>
-                  <button className="btn-secondary btn-sm" onClick={() => onAcceptSuggestion?.(s, i)}>
+                  <button className="btn-secondary btn-sm fade-up" onClick={() => onAcceptSuggestion?.(s, i)}>
                     Use
                   </button>
                 </li>
@@ -101,7 +101,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
           <div
             key={i}
             onClick={() => setSelected(i)}
-            className={`rounded-lg border p-3 text-sm transition ${selected === i ? "border-accent ring-2 ring-accent/20" : "border-line"}`}
+            className={`fade-up rounded-lg border p-3 text-sm transition duration-300 ${selected === i ? "border-accent ring-3 ring-accent/20" : "border-line hover:border-line-strong"}`}
           >
             <div className="flex items-center gap-2">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: a.color }}>
@@ -147,7 +147,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
                     type="button"
                     aria-label={`Colour ${c}`}
                     onClick={() => patch(i, { color: c })}
-                    className={`h-5 w-5 rounded-full border-2 ${a.color === c ? "border-fg" : "border-surface"}`}
+                    className={`h-5 w-5 rounded-full border-2 transition-transform duration-200 ease-[var(--ease-spring)] hover:scale-115 active:scale-90 ${a.color === c ? "scale-110 border-fg" : "border-surface"}`}
                     style={{ background: c }}
                   />
                 ))}
