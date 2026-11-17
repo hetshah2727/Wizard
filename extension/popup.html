@@ -3,30 +3,65 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body{margin:0;width:270px;font:13px/1.45 "Segoe UI",system-ui,sans-serif;color:#0f172a}
-  header{padding:12px 14px;color:#fff;background:linear-gradient(120deg,#4f46e5,#7c3aed 60%,#db2777);font-weight:600}
-  ul{list-style:none;margin:0;padding:10px 14px}
-  li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9}
-  .ok{color:#059669;font-weight:600}.no{color:#dc2626;font-weight:600}.muted{color:#64748b}
-  .row{padding:4px 14px 14px;display:flex;gap:8px}
-  button{flex:1;border:0;border-radius:8px;padding:8px;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer}
-  button.secondary{background:#eef2ff;color:#3730a3}
-  p{margin:0 14px 10px;color:#64748b;font-size:12px}
+  /* Open Eyes Technologies brand */
+  :root{--bg:#fff;--fg:#1a1a1a;--muted:#333333;--faint:#666666;--line:#e8e8e8;--soft:#f5f5f5;--ink:#1557a6;--ink-fg:#fff;
+        --heading:#0a3d62;--accent:#4a90e2;--ok:#1e8449;--bad:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#102030;--fg:#f2f5f8;--muted:#c9d3dd;--faint:#93a3b3;--line:#1f3448;--soft:#16293b;
+        --ink:#4a90e2;--ink-fg:#0b1622;--heading:#fff;--accent:#4a90e2;--ok:#5bd18b;--bad:#f1887b}}
+  *{box-sizing:border-box}
+  body{margin:0;width:300px;background:var(--bg);color:var(--fg);font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  header{border-top:3px solid #aecb06}
+  .logo{width:48px;height:48px;flex:none}
+  header b{display:block;font-weight:600;font-size:13.5px;color:var(--heading)}
+  header small{display:block;font-size:12px;color:var(--faint)}
+  dl{margin:0;padding:8px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 12px}
+  dt{color:var(--faint)}dd{margin:0;text-align:right;font-weight:500}
+  .ok{color:var(--ok)}.no{color:var(--bad)}.muted{color:var(--muted)}
+  #hint{margin:0 16px 12px;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--muted);font-size:12px}
+  .row{padding:0 16px 14px;display:flex;gap:8px}
+  button{flex:1;height:32px;border-radius:6px;font:600 12.5px Inter,"Segoe UI",system-ui,sans-serif;cursor:pointer;border:0;background:var(--line);color:var(--fg)}
+  button:hover{filter:brightness(.94)}
+  button.primary{background:var(--ink);color:var(--ink-fg);border-color:var(--ink)}
+  button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  details{border-top:1px solid var(--line)}
+  summary{padding:10px 16px;cursor:pointer;color:var(--muted);font-weight:500;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  .addr{padding:0 16px 14px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  input{width:100%;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12.5px Inter,"Segoe UI",system-ui,sans-serif}
+  .addr .row{padding:8px 0 0}
+  #addrMsg{min-height:16px;margin:6px 0 0;font-size:12px;color:var(--faint)}
 </style>
 </head>
 <body>
-<header>✨ Visual Agent</header>
-<ul>
-  <li><span>Backend</span><span id="backend" class="muted">…</span></li>
-  <li><span>Agent</span><span id="agent" class="muted">…</span></li>
-  <li><span>Tab shared</span><span id="sharing" class="muted">…</span></li>
-  <li><span>State</span><span id="state" class="muted">…</span></li>
-</ul>
+<header>
+  <img class="logo" src="icons/icon128.png" alt="">
+  <span><b>Visual Agent</b><small>Open Eyes Technologies</small></span>
+</header>
+<dl>
+  <dt>Jarvis</dt><dd id="backend" class="muted">…</dd>
+  <dt>Session</dt><dd id="agent" class="muted">…</dd>
+  <dt>Tab shared</dt><dd id="sharing" class="muted">…</dd>
+  <dt>Status</dt><dd id="state" class="muted">…</dd>
+</dl>
 <p id="hint"></p>
 <div class="row">
   <button id="inject">Show on this tab</button>
-  <button id="open" class="secondary">Open agent</button>
+  <button id="open" class="primary">Open Jarvis</button>
 </div>
+<details id="settings">
+  <summary>Jarvis address</summary>
+  <div class="addr">
+    <label for="base">Server address</label>
+    <input id="base" type="url" spellcheck="false" autocomplete="off">
+    <div class="row">
+      <button id="reset">Use default</button>
+      <button id="save" class="primary">Save</button>
+    </div>
+    <p id="addrMsg" role="status"></p>
+  </div>
+</details>
 <script src="popup.js"></script>
 </body>
 </html>

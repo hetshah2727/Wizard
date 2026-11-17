@@ -1,11 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import ReportCard from "@/components/ReportCard";
+import EmptyState from "@/components/EmptyState";
+import ReportRow from "@/components/ReportCard";
+import { Search } from "@/components/icons";
 import type { ReportSummary } from "@/lib/types";
 import { api } from "@/services/api";
 
-const PAGE = 12;
+const PAGE = 15;
+const FILTERS = [
+  { id: "saved", label: "Saved" },
+  { id: "draft", label: "Drafts" },
+  { id: "all", label: "All" },
+] as const;
 
 export default function ReportsPage() {
   const [status, setStatus] = useState<"saved" | "draft" | "all">("saved");
@@ -35,75 +43,105 @@ export default function ReportsPage() {
     void load();
   }, [load]);
 
+  // search as you type (debounced)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setOffset(0);
+      setQuery(q.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Report history</h1>
-        <p className="text-sm text-slate-500">{total} report{total === 1 ? "" : "s"}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-heading">Reports</h1>
+        <p className="mt-1 text-sm text-muted" data-testid="report-total">
+          {total} {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
+          {total === 1 ? "" : "s"}
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-          {(["saved", "draft", "all"] as const).map((s) => (
+        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label="Filter by status">
+          {FILTERS.map((f) => (
             <button
-              key={s}
+              key={f.id}
+              role="tab"
+              aria-selected={status === f.id}
               onClick={() => {
-                setStatus(s);
+                setStatus(f.id);
                 setOffset(0);
               }}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize ${
-                status === s ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                status === f.id ? "bg-ink text-ink-fg" : "text-muted hover:text-fg"
               }`}
             >
-              {s === "draft" ? "Drafts" : s}
+              {f.label}
             </button>
           ))}
         </div>
-        <form
-          className="flex flex-1 gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setOffset(0);
-            setQuery(q.trim());
-          }}
-        >
+        <div className="relative max-w-sm flex-1 basis-56">
+          <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <label htmlFor="report-search" className="sr-only">
+            Search reports
+          </label>
           <input
-            className="input max-w-md"
-            placeholder="Search title, transcription or requested change"
+            id="report-search"
+            type="search"
+            className="input pl-9"
+            placeholder="Search title, words spoken or change"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={200}
           />
-          <button className="btn-secondary">Search</button>
-        </form>
+        </div>
       </div>
 
-      {error ? <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
-
-      {loading && !items.length ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : items.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((r) => (
-            <ReportCard key={r.id} report={r} />
-          ))}
+      {error ? (
+        <div role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
+          Couldn’t load reports: {error}
         </div>
-      ) : (
-        <p className="card p-8 text-center text-sm text-slate-500">No reports match.</p>
-      )}
+      ) : null}
+
+      <section className="card overflow-hidden">
+        {loading && !items.length ? (
+          <p className="px-5 py-6 text-[13px] text-faint">Loading…</p>
+        ) : items.length ? (
+          <ul className="divide-y divide-line" data-testid="report-list">
+            {items.map((r) => (
+              <ReportRow key={r.id} report={r} />
+            ))}
+          </ul>
+        ) : query ? (
+          <EmptyState title="No matches" body={`Nothing matches “${query}”. Try a different word.`} />
+        ) : (
+          <EmptyState
+            title={status === "draft" ? "No drafts" : "No reports yet"}
+            body="Reports you save from the Capture page appear here."
+            action={
+              <Link href="/dashboard" className="btn-primary btn-sm">
+                Go to Capture
+              </Link>
+            }
+          />
+        )}
+      </section>
 
       {total > PAGE ? (
-        <div className="flex items-center justify-center gap-3">
-          <button className="btn-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            ← Previous
-          </button>
-          <span className="text-sm text-slate-500">
+        <nav className="flex items-center justify-between" aria-label="Pagination">
+          <span className="text-[13px] text-muted">
             {offset + 1}–{Math.min(offset + PAGE, total)} of {total}
           </span>
-          <button className="btn-secondary" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            Next →
-          </button>
-        </div>
+          <div className="flex gap-2">
+            <button className="btn-secondary btn-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+              Previous
+            </button>
+            <button className="btn-secondary btn-sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
+              Next
+            </button>
+          </div>
+        </nav>
       ) : null}
     </div>
   );

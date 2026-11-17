@@ -5,10 +5,46 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AnnotationEditor from "@/components/AnnotationEditor";
 import { formatDate } from "@/components/ReportCard";
+import ReportImage from "@/components/ReportImage";
+import { ArrowLeft, Columns, Download, Pencil, Trash } from "@/components/icons";
 import type { Annotation, Report } from "@/lib/types";
 import { api, assetUrl, downloadUrl, stripAnnotation } from "@/services/api";
 
-type Tab = "annotated" | "original" | "edit";
+type View = "annotated" | "original" | "compare";
+
+/** Drag the handle to wipe between the original and the annotated screenshot. */
+function CompareSlider({ before, after, alt }: { before: string; after: string; alt: string }) {
+  const [pos, setPos] = useState(50);
+  return (
+    <div className="relative overflow-hidden rounded-lg border border-line select-none" data-testid="compare">
+      <ReportImage src={after} alt={`${alt} — annotated`} className="block w-full" />
+      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
+        <ReportImage src={before} alt={`${alt} — original`} className="block w-full" />
+      </div>
+      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.2)]" style={{ left: `${pos}%` }} />
+      <span className="pointer-events-none absolute top-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">Original</span>
+      <span className="pointer-events-none absolute top-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">Annotated</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={pos}
+        onChange={(e) => setPos(Number(e.target.value))}
+        aria-label="Compare original and annotated"
+        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+      />
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="label">{label}</dt>
+      <dd className="mt-0.5 text-sm whitespace-pre-line text-fg">{children}</dd>
+    </div>
+  );
+}
 
 export default function ReportDetailPage() {
   const params = useParams<{ id: string }>();
@@ -16,11 +52,13 @@ export default function ReportDetailPage() {
   const id = params.id;
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("annotated");
+  const [view, setView] = useState<View>("annotated");
+  const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Annotation[]>([]);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -49,8 +87,9 @@ export default function ReportDetailPage() {
       });
       setReport(r);
       setEdits(r.annotations);
-      setTab("annotated");
-      setMessage("Changes saved and annotated screenshot re-rendered.");
+      setEditing(false);
+      setView("annotated");
+      setMessage(status ? "Report saved." : "Changes saved.");
     } catch (err) {
       setMessage(`Save failed: ${(err as Error).message}`);
     } finally {
@@ -59,7 +98,7 @@ export default function ReportDetailPage() {
   };
 
   const remove = async () => {
-    if (!report || !confirm("Delete this report and its screenshots permanently?")) return;
+    if (!report) return;
     setBusy(true);
     try {
       await api.deleteReport(report.id);
@@ -72,90 +111,94 @@ export default function ReportDetailPage() {
 
   if (error) {
     return (
-      <div className="card p-8 text-center">
-        <p className="text-slate-700">{error}</p>
-        <Link href="/reports" className="mt-3 inline-block text-sm text-brand-600 hover:underline">
-          ← Back to reports
+      <div className="card p-10 text-center">
+        <p className="text-sm text-fg">This report couldn’t be loaded.</p>
+        <p className="mt-1 text-[13px] text-muted">{error}</p>
+        <Link href="/reports" className="btn-secondary btn-sm mt-4">
+          <ArrowLeft size={14} /> Back to reports
         </Link>
       </div>
     );
   }
-  if (!report) return <p className="text-sm text-slate-500">Loading report…</p>;
+  if (!report) return <p className="text-[13px] text-faint">Loading report…</p>;
+
+  const annotated = assetUrl(report.annotated_url);
+  const original = assetUrl(report.original_url);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <Link href="/reports" className="text-sm text-slate-500 hover:text-slate-800">
-            ← Report history
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">{report.title}</h1>
-          <p className="font-mono text-xs text-slate-500">
-            Report ID {report.id} · {formatDate(report.created_at)} ·{" "}
-            <span className={report.status === "draft" ? "text-orange-600" : "text-emerald-600"}>{report.status}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a className="btn-secondary" href={downloadUrl(report.original_url)}>
-            ⤓ Original
-          </a>
-          <a className="btn-secondary" href={downloadUrl(report.annotated_url)}>
-            ⤓ Annotated
-          </a>
-          <a className="btn-secondary" href={assetUrl(`/api/reports/${report.id}/export`)}>
-            ⤓ JSON
-          </a>
-          {report.status === "draft" ? (
-            <button className="btn-primary" disabled={busy} onClick={() => void save("saved")}>
-              Save report
-            </button>
-          ) : null}
-          <button className="btn-danger" disabled={busy} onClick={() => void remove()}>
-            Delete
-          </button>
+      <div>
+        <Link href="/reports" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-fg">
+          <ArrowLeft size={14} /> Reports
+        </Link>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-heading">{report.title}</h1>
+            <p className="mt-1 text-[13px] text-muted">
+              {formatDate(report.created_at)}
+              {report.status === "draft" ? (
+                <span className="ml-2 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
+              ) : null}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {report.status === "draft" ? (
+              <button className="btn-primary" disabled={busy} onClick={() => void save("saved")}>
+                Save report
+              </button>
+            ) : null}
+            {!editing ? (
+              <button className="btn-secondary" onClick={() => setEditing(true)}>
+                <Pencil size={14} /> Edit markup
+              </button>
+            ) : null}
+            {confirmDelete ? (
+              <div className="flex items-center gap-2" role="group" aria-label="Confirm delete">
+                <span className="text-[13px] text-muted">Delete permanently?</span>
+                <button className="btn-danger btn-sm" disabled={busy} onClick={() => void remove()} autoFocus>
+                  Delete
+                </button>
+                <button className="btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>
+                  Keep
+                </button>
+              </div>
+            ) : (
+              <button className="btn-icon" aria-label="Delete report" onClick={() => setConfirmDelete(true)}>
+                <Trash />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {message ? <div className="rounded-lg bg-slate-100 px-4 py-2 text-sm text-slate-700">{message}</div> : null}
+      {message ? (
+        <div role="status" className="rounded-lg bg-subtle px-4 py-2.5 text-[13px] text-fg">
+          {message}
+        </div>
+      ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <section className="card p-4">
-          <div className="mb-3 flex gap-1">
-            {(["annotated", "original", "edit"] as Tab[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize ${
-                  tab === t ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                {t === "edit" ? "Edit annotations" : `${t} screenshot`}
-              </button>
-            ))}
-          </div>
-          {tab === "edit" ? (
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="card p-4" aria-label="Screenshot">
+          {editing ? (
             <>
-              <input
-                className="input mb-3"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={200}
-                aria-label="Title"
-              />
+              <label className="label" htmlFor="edit-title">
+                Title
+              </label>
+              <input id="edit-title" className="input mt-1 mb-4" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
               <AnnotationEditor
-                imageUrl={assetUrl(report.original_url)}
+                imageUrl={original}
                 width={report.image_width}
                 height={report.image_height}
                 annotations={edits}
                 onChange={setEdits}
               />
-              <div className="mt-3 flex justify-end gap-2">
+              <div className="mt-4 flex justify-end gap-2">
                 <button
                   className="btn-ghost"
                   onClick={() => {
                     setEdits(report.annotations);
                     setTitle(report.title);
-                    setTab("annotated");
+                    setEditing(false);
                   }}
                 >
                   Cancel
@@ -166,87 +209,115 @@ export default function ReportDetailPage() {
               </div>
             </>
           ) : (
-            <a href={assetUrl(tab === "annotated" ? report.annotated_url : report.original_url)} target="_blank" rel="noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={assetUrl(tab === "annotated" ? report.annotated_url : report.original_url)}
-                alt={`${tab} screenshot`}
-                className="w-full rounded-lg border border-slate-200"
-              />
-            </a>
+            <>
+              <div className="mb-3 inline-flex rounded-lg border border-line p-0.5" role="tablist" aria-label="Screenshot view">
+                {(
+                  [
+                    ["annotated", "Annotated"],
+                    ["original", "Original"],
+                    ["compare", "Compare"],
+                  ] as [View, string][]
+                ).map(([v, l]) => (
+                  <button
+                    key={v}
+                    role="tab"
+                    aria-selected={view === v}
+                    onClick={() => setView(v)}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                      view === v ? "bg-ink text-ink-fg" : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    {v === "compare" ? <Columns size={13} /> : null}
+                    {l}
+                  </button>
+                ))}
+              </div>
+              {view === "compare" ? (
+                <CompareSlider before={original} after={annotated} alt={report.title} />
+              ) : (
+                <a href={view === "annotated" ? annotated : original} target="_blank" rel="noreferrer" className="block">
+                  <ReportImage
+                    src={view === "annotated" ? annotated : original}
+                    alt={`${view === "annotated" ? "Annotated" : "Original"} screenshot`}
+                    className="block min-h-48 w-full rounded-lg border border-line"
+                  />
+                </a>
+              )}
+              <p className="mt-2 text-xs text-faint">
+                {report.image_width}×{report.image_height}px · the original is never modified
+              </p>
+            </>
           )}
-          <p className="mt-2 text-xs text-slate-500">
-            {report.image_width}×{report.image_height}px · original screenshot is never modified
-          </p>
         </section>
 
         <aside className="space-y-4">
           <section className="card p-4">
-            <div className="label">Voice transcription</div>
-            <p className="mt-1 whitespace-pre-line text-sm text-slate-900">{report.transcription || "—"}</p>
-            <div className="label mt-4">Requested change</div>
-            <p className="mt-1 whitespace-pre-line text-sm text-slate-900">{report.requested_change || "—"}</p>
-            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              <dt className="text-slate-500">Intent</dt>
-              <dd className="font-mono text-xs leading-5">{report.command_intent}</dd>
-              <dt className="text-slate-500">Target</dt>
-              <dd>{report.target_description || "—"}</dd>
-              <dt className="text-slate-500">Vision</dt>
-              <dd>
-                {report.vision_provider ? `${report.vision_provider} ${report.vision_model}`.trim() : "—"}
-                {report.vision_status ? <span className="text-slate-500"> · {report.vision_status}</span> : null}
-              </dd>
-              <dt className="text-slate-500">Created</dt>
-              <dd>{formatDate(report.created_at)}</dd>
-              <dt className="text-slate-500">Updated</dt>
-              <dd>{formatDate(report.updated_at)}</dd>
+            <dl className="space-y-3.5">
+              <Field label="What was said">{report.transcription || "—"}</Field>
+              <Field label="Requested change">{report.requested_change || "—"}</Field>
+              <Field label="Element">{report.target_description || "—"}</Field>
             </dl>
-            {report.vision_message ? <p className="mt-3 text-xs text-slate-500">{report.vision_message}</p> : null}
           </section>
 
           <section className="card p-4">
-            <div className="label mb-2">Identified UI elements</div>
+            <p className="label mb-2">Markup</p>
             {report.annotations.length ? (
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs text-slate-500">
-                  <tr>
-                    <th className="pb-1">#</th>
-                    <th className="pb-1">Element</th>
-                    <th className="pb-1">Coordinates</th>
-                    <th className="pb-1 text-right">Conf.</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.annotations.map((a, i) => (
-                    <tr key={a.id ?? i} className="border-t border-slate-100 align-top">
-                      <td className="py-1.5">
-                        <span className="grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: a.color }}>
-                          {i + 1}
-                        </span>
-                      </td>
-                      <td className="py-1.5">
-                        <div className="font-medium text-slate-900">{a.element_name || "—"}</div>
-                        <div className="text-xs text-slate-500">
-                          {a.annotation_type} · {a.source}
-                        </div>
-                        {a.comment ? <div className="mt-0.5 text-xs text-slate-700">{a.comment}</div> : null}
-                      </td>
-                      <td className="py-1.5 font-mono text-[11px] text-slate-600">
-                        {a.x1},{a.y1}
-                        <br />
-                        {a.x2},{a.y2}
-                      </td>
-                      <td className="py-1.5 text-right tabular-nums">
-                        {a.confidence !== null ? `${Math.round(a.confidence * 100)}%` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ol className="space-y-2.5">
+                {report.annotations.map((a, i) => (
+                  <li key={a.id ?? i} className="flex gap-2.5 text-sm">
+                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white" style={{ background: a.color }}>
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-fg">{a.element_name || "Unnamed element"}</p>
+                      <p className="text-xs text-muted">
+                        {a.annotation_type}
+                        {a.confidence !== null ? ` · ${Math.round(a.confidence * 100)}% sure` : ""}
+                      </p>
+                      {a.comment ? <p className="mt-0.5 text-xs text-fg">{a.comment}</p> : null}
+                    </div>
+                  </li>
+                ))}
+              </ol>
             ) : (
-              <p className="text-sm text-slate-500">No annotations.</p>
+              <p className="text-[13px] text-muted">No markup.</p>
             )}
           </section>
+
+          <section className="card p-4">
+            <p className="label mb-2">Download</p>
+            <div className="flex flex-wrap gap-2">
+              <a className="btn-secondary btn-sm" href={downloadUrl(report.annotated_url)}>
+                <Download size={14} /> Annotated
+              </a>
+              <a className="btn-secondary btn-sm" href={downloadUrl(report.original_url)}>
+                <Download size={14} /> Original
+              </a>
+              <a className="btn-secondary btn-sm" href={assetUrl(`/api/reports/${report.id}/export`)}>
+                <Download size={14} /> JSON
+              </a>
+            </div>
+          </section>
+
+          <details className="card group">
+            <summary className="cursor-pointer list-none px-4 py-3 text-[13px] font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+              Technical details
+            </summary>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-line px-4 py-3 text-xs">
+              <dt className="text-faint">ID</dt>
+              <dd className="truncate font-mono text-muted">{report.id}</dd>
+              <dt className="text-faint">Intent</dt>
+              <dd className="font-mono text-muted">{report.command_intent}</dd>
+              <dt className="text-faint">Vision</dt>
+              <dd className="text-muted">
+                {report.vision_provider ? `${report.vision_provider} ${report.vision_model}`.trim() : "—"}
+                {report.vision_status ? ` · ${report.vision_status}` : ""}
+              </dd>
+              <dt className="text-faint">Updated</dt>
+              <dd className="text-muted">{formatDate(report.updated_at)}</dd>
+            </dl>
+            {report.vision_message ? <p className="border-t border-line px-4 py-3 text-xs text-muted">{report.vision_message}</p> : null}
+          </details>
         </aside>
       </div>
     </div>

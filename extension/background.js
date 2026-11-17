@@ -1,9 +1,15 @@
 // Keeps one WebSocket to the local backend's read-only status feed and relays events
 // to the on-page assistant in every tab. Also injects the assistant into tabs that were
 // already open before the extension was installed/reloaded.
-// the version lets the agent app tell the user when this extension needs a reload
-// Deployed backend (behind nginx at /Jarvis). For local dev use "ws://localhost:8000/ws/status?v=".
-const STATUS_URL = "wss://rag-dynamic-200-141-8-130.sslip.io/Jarvis/ws/status?v=" + chrome.runtime.getManifest().version;
+// The Jarvis address is a setting (popup), defaulting to the deployed server. The version in the
+// query string lets the agent app tell the user when this extension needs updating.
+const DEFAULT_BASE = "https://rag-dynamic-200-141-8-130.sslip.io/Jarvis";
+const VERSION = chrome.runtime.getManifest().version;
+let base = DEFAULT_BASE;
+const statusUrl = () => base.replace(/\/$/, "").replace(/^http/, "ws") + "/ws/status?v=" + VERSION;
+const ready = chrome.storage.local.get("baseUrl").then((r) => {
+  if (r && typeof r.baseUrl === "string" && r.baseUrl) base = r.baseUrl;
+});
 
 let ws = null;
 let retry = 0;
@@ -36,11 +42,12 @@ async function injectAll() {
   await Promise.all(tabs.map((t) => injectInto(t.id)));
 }
 
-function connect() {
+async function connect() {
+  await ready;
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   clearTimeout(reconnectTimer);
   try {
-    ws = new WebSocket(STATUS_URL);
+    ws = new WebSocket(statusUrl());
   } catch {
     scheduleReconnect();
     return;
@@ -93,7 +100,21 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     sendResponse(last);
   } else if (msg.type === "vva.status") {
     connect();
-    sendResponse({ connected, last });
+    sendResponse({ connected, last, base, defaultBase: DEFAULT_BASE });
+  } else if (msg.type === "vva.setBase") {
+    const next = String(msg.base || "").trim().replace(/\/$/, "") || DEFAULT_BASE;
+    if (!/^https?:\/\//.test(next)) {
+      sendResponse({ ok: false, error: "Use an address starting with https:// or http://" });
+      return false;
+    }
+    base = next;
+    chrome.storage.local.set({ baseUrl: next === DEFAULT_BASE ? "" : next }).then(() => {
+      retry = 0;
+      if (ws) ws.close(); // onclose reconnects to the new address
+      else connect();
+      sendResponse({ ok: true, base });
+    });
+    return true; // async response
   } else if (msg.type === "vva.inject") {
     injectInto(msg.tabId).then((ok) => sendResponse({ ok }));
     return true; // async response

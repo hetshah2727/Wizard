@@ -36,8 +36,8 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-slate-500">New box:</span>
-          <select className="input w-auto! py-1!" value={drawType} onChange={(e) => setDrawType(e.target.value as AnnotationType)}>
+          <span className="text-muted">New mark:</span>
+          <select aria-label="Shape for new marks" className="input h-8! w-auto! py-0!" value={drawType} onChange={(e) => setDrawType(e.target.value as AnnotationType)}>
             {ANNOTATION_TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -51,12 +51,12 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
                 type="button"
                 aria-label={`Colour ${c}`}
                 onClick={() => setDrawColor(c)}
-                className={`h-6 w-6 rounded-full border-2 ${drawColor === c ? "border-slate-900" : "border-white"}`}
+                className={`h-6 w-6 rounded-full border-2 ${drawColor === c ? "border-fg" : "border-surface"}`}
                 style={{ background: c }}
               />
             ))}
           </div>
-          <span className="text-xs text-slate-400">Drag on the image to add · drag a box to move · handles resize · Del removes</span>
+          <span className="text-xs text-faint">Drag on the image to add · drag a box to move · handles resize · Del removes</span>
         </div>
         <AnnotationCanvas
           imageUrl={imageUrl}
@@ -74,15 +74,15 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
 
       <div className="space-y-3">
         {suggestions.length ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <div className="label mb-2 text-amber-800!">Suggestions (low confidence)</div>
+          <div className="rounded-lg border border-line bg-warn-soft p-3">
+            <div className="label mb-2 text-warn!">Suggestions (low confidence)</div>
             <ul className="space-y-2">
               {suggestions.map((s, i) => (
                 <li key={i} className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate">
-                    ? {i + 1}: {s.element} <span className="text-amber-700">({Math.round(s.confidence * 100)}%)</span>
+                    ? {i + 1}: {s.element} <span className="text-warn">({Math.round(s.confidence * 100)}%)</span>
                   </span>
-                  <button className="btn-secondary px-2! py-1! text-xs!" onClick={() => onAcceptSuggestion?.(s, i)}>
+                  <button className="btn-secondary btn-sm" onClick={() => onAcceptSuggestion?.(s, i)}>
                     Use
                   </button>
                 </li>
@@ -92,8 +92,8 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
         ) : null}
 
         {annotations.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">
-            No annotations yet. Drag on the screenshot to mark an element.
+          <p className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-muted">
+            No markup yet. Drag on the screenshot to mark an element.
           </p>
         ) : null}
 
@@ -101,33 +101,36 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
           <div
             key={i}
             onClick={() => setSelected(i)}
-            className={`rounded-lg border p-3 text-sm transition ${selected === i ? "border-sky-400 ring-2 ring-sky-100" : "border-slate-200"}`}
+            className={`rounded-lg border p-3 text-sm transition ${selected === i ? "border-accent ring-2 ring-accent/20" : "border-line"}`}
           >
             <div className="flex items-center gap-2">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: a.color }}>
                 {i + 1}
               </span>
               <input
-                className="input py-1!"
+                className="input h-8!"
                 placeholder="Element name (e.g. Login button)"
+                aria-label={`Element name for mark ${i + 1}`}
                 value={a.element_name}
                 maxLength={200}
                 onChange={(e) => patch(i, { element_name: e.target.value })}
               />
-              <button className="btn-ghost px-2! text-red-600!" onClick={() => remove(i)} aria-label={`Delete annotation ${i + 1}`}>
+              <button className="btn-ghost px-2! text-danger!" onClick={() => remove(i)} aria-label={`Delete mark ${i + 1}`}>
                 ✕
               </button>
             </div>
             <textarea
-              className="input mt-2 min-h-16"
+              className="input mt-2 h-auto! min-h-16 py-2"
               placeholder="Comment shown on the screenshot"
+              aria-label={`Comment for mark ${i + 1}`}
               value={a.comment}
               maxLength={2000}
               onChange={(e) => patch(i, { comment: e.target.value })}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <select
-                className="input w-auto! py-1!"
+                aria-label={`Shape of mark ${i + 1}`}
+                className="input h-8! w-auto! py-0!"
                 value={a.annotation_type}
                 onChange={(e) => patch(i, { annotation_type: e.target.value as AnnotationType })}
               >
@@ -144,13 +147,13 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
                     type="button"
                     aria-label={`Colour ${c}`}
                     onClick={() => patch(i, { color: c })}
-                    className={`h-5 w-5 rounded-full border-2 ${a.color === c ? "border-slate-900" : "border-white"}`}
+                    className={`h-5 w-5 rounded-full border-2 ${a.color === c ? "border-fg" : "border-surface"}`}
                     style={{ background: c }}
                   />
                 ))}
               </div>
             </div>
-            <div className="mt-2 flex justify-between font-mono text-[11px] text-slate-500">
+            <div className="mt-2 flex justify-between font-mono text-[11px] text-muted">
               <span>
                 ({a.x1}, {a.y1}) → ({a.x2}, {a.y2})
               </span>

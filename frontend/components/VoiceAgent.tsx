@@ -2,87 +2,154 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
-import AgentStatus, { PipelineSteps } from "./AgentStatus";
+import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
+import { Orb, STATE_META, StepProgress } from "./AgentStatus";
+import { Alert, Mic, Play, Refresh, Send, Settings, Stop, X } from "./icons";
 
-function MicIndicator({ level, active, recording }: { level: number; active: boolean; recording: boolean }) {
-  const color = recording ? "text-red-500" : active ? "text-emerald-500" : "text-slate-300";
-  return (
-    <div className={`relative grid h-20 w-20 shrink-0 place-items-center ${color}`}>
-      {active ? <span className="pulse-ring absolute inset-2 rounded-full opacity-30" /> : null}
-      <span
-        className="absolute inset-1 rounded-full bg-current opacity-15 transition-transform duration-100"
-        style={{ transform: `scale(${0.75 + level * 0.5})` }}
-      />
-      <span className={`relative grid h-12 w-12 place-items-center rounded-full ${active ? "bg-current" : "bg-slate-200"}`}>
-        <svg viewBox="0 0 24 24" className="h-6 w-6 text-white" fill="none" stroke="currentColor" strokeWidth={2}>
-          <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
-          <path d="M19 11a7 7 0 0 1-14 0M12 18v3" />
-        </svg>
-      </span>
-    </div>
-  );
-}
+const EXAMPLES = [
+  "circle the Save button — it should be bigger",
+  "box the error message, the text is cut off",
+  "highlight the footer, the spacing is wrong",
+  "point at the logo, it should be centred",
+];
 
-function LevelBars({ level, on }: { level: number; on: boolean }) {
+function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
   return (
-    <div className="flex h-6 items-end gap-0.5" aria-hidden>
-      {Array.from({ length: 12 }).map((_, i) => {
-        const threshold = (i + 1) / 13;
-        const lit = on && level > threshold * 0.8;
-        return (
-          <span
-            key={i}
-            className={`w-1 rounded-sm ${lit ? (i > 9 ? "bg-red-500" : i > 6 ? "bg-amber-400" : "bg-emerald-500") : "bg-slate-200"}`}
-            style={{ height: `${30 + i * 6}%` }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="flex cursor-pointer items-start gap-3">
+    <div className="flex items-start gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-fg">{label}</p>
+        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-brand-600" : "bg-slate-300"}`}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-line-strong"}`}
       >
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${checked ? "left-4.5" : "left-0.5"}`} />
+        <span
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left] ${checked ? "left-[18px]" : "left-0.5"}`}
+        />
       </button>
-      <span className="text-sm">
-        <span className="font-medium text-slate-800">{label}</span>
-        {hint ? <span className="block text-xs text-slate-500">{hint}</span> : null}
-      </span>
-    </label>
+    </div>
+  );
+}
+
+/** Settings live behind one gear button instead of crowding the session card. */
+function SettingsPopover() {
+  const a = useAgent();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const vision = a.config?.vision;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        className="btn-icon"
+        aria-label="Session settings"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Settings />
+      </button>
+      {open ? (
+        <div
+          role="dialog"
+          aria-label="Session settings"
+          className="fade-up absolute top-11 right-0 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-4"
+          style={{ boxShadow: "var(--shadow-pop)" }}
+        >
+          <p className="mb-1 text-[13px] font-semibold text-fg">Settings</p>
+          <div className="divide-y divide-line">
+            <Toggle
+              checked={a.wake.enabled}
+              onChange={a.setWakeEnabled}
+              label="Listen for “Hey Visual”"
+              hint="Off: use the mic button or type instead."
+            />
+            <Toggle
+              checked={a.voice.enabled}
+              onChange={a.voice.setEnabled}
+              label="Spoken replies"
+              hint="Jarvis answers out loud and waits for your reply."
+            />
+            <Toggle
+              checked={a.cloudConsent}
+              onChange={a.setCloudConsent}
+              label="Let Gemini see screenshots"
+              hint={
+                vision && !vision.available
+                  ? `Unavailable right now: ${vision.reason}`
+                  : "Finds the element you describe. Screenshots only, never audio."
+              }
+            />
+          </div>
+          <p className="mt-2 text-xs text-faint">
+            Speech recognition:{" "}
+            {a.config?.stt?.provider === "groq" ? "Groq (only what you say after “Hey Visual”)" : "on this server"}.
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 function ConversationLog() {
-  const { chat } = useAgent();
+  const { chat, running } = useAgent();
   const endRef = useRef<HTMLDivElement>(null);
+  const [ex, setEx] = useState(0);
   useEffect(() => {
-    // braces matter: newer browsers return a Promise from scrollIntoView(), and an effect
-    // must return nothing or a cleanup function
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [chat.length]);
+  useEffect(() => {
+    if (chat.length) return;
+    const t = setInterval(() => setEx((i) => (i + 1) % EXAMPLES.length), 4000);
+    return () => clearInterval(t);
+  }, [chat.length]);
+
   if (!chat.length)
-    return <p className="px-4 py-3 text-sm text-slate-500">Your instructions and the agent&apos;s replies appear here.</p>;
+    return (
+      <div className="px-5 py-8 text-center" data-testid="chat-empty">
+        <p className="text-sm text-muted">{running ? "Say “Hey Visual”, then try:" : "Once you start, try saying:"}</p>
+        <p key={ex} className="fade-up mt-1 text-[15px] text-fg">
+          “{EXAMPLES[ex]}”
+        </p>
+      </div>
+    );
   return (
-    <div className="max-h-64 space-y-2 overflow-y-auto px-4 py-3">
+    <div className="max-h-72 space-y-2 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
       {chat.map((t) => (
-        <div key={t.id} className={`flex ${t.role === "user" ? "justify-end" : "justify-start"}`}>
+        <div key={t.id} className={`fade-up flex ${t.role === "user" ? "justify-end" : "justify-start"}`}>
           <div
-            className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
-              t.role === "user" ? "rounded-br-sm bg-brand-600 text-white" : "rounded-bl-sm bg-slate-100 text-slate-900"
+            className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
+              t.role === "user" ? "rounded-br-md bg-ink text-ink-fg" : "rounded-bl-md bg-subtle text-fg"
             }`}
           >
-            {t.role === "agent" ? <span className="mr-1">🤖</span> : null}
             {t.text}
-            {t.meta ? <span className="ml-2 text-[10px] opacity-60">{t.meta}</span> : null}
           </div>
         </div>
       ))}
@@ -91,213 +158,200 @@ function ConversationLog() {
   );
 }
 
+/** What the user can do right now, in one sentence. */
+function nextStep(a: ReturnType<typeof useAgent>): string {
+  if (!a.running) return "Click Start session. You’ll pick the tab to test, then allow the microphone.";
+  if (a.socketStatus !== "connected" && a.agentState !== "ERROR") return "Connecting to Jarvis…";
+  switch (a.agentState) {
+    case "IDLE":
+      return "Getting speech recognition ready…";
+    case "WAITING_FOR_WAKE_WORD":
+    case "COMPLETED":
+      return a.wake.enabled
+        ? "Say “Hey Visual”, then describe the problem."
+        : "Click the mic button or type what’s wrong.";
+    case "RECORDING":
+      if (a.draft) return "Your turn — say “save it”, or describe another change.";
+      return a.followup ? "Your turn — no need to say “Hey Visual”." : "Speak now. I’ll stop when you pause.";
+    case "AWAITING_CONFIRMATION":
+      return "Say “save it”, or adjust the markup below and click Save.";
+    case "ERROR":
+      return a.detail || "Something went wrong.";
+    default:
+      return "Hang on — this takes a few seconds.";
+  }
+}
+
+/** Inline problem + the button that fixes it. */
+function Problem() {
+  const a = useAgent();
+  const secure = useSecureContext();
+  const [since, setSince] = useState<number | null>(null);
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    if (a.running && a.socketStatus === "reconnecting") {
+      setSince((s) => s ?? Date.now());
+      const t = setInterval(() => tick((n) => n + 1), 1000);
+      return () => clearInterval(t);
+    }
+    setSince(null);
+  }, [a.running, a.socketStatus]);
+
+  let text: string | null = null;
+  let fix: React.ReactNode = null;
+  if (!secure) {
+    text = "The microphone and screen sharing only work on the secure version of this page.";
+    const href = secureUrl();
+    fix = href ? (
+      <a className="btn-primary btn-sm" href={href}>
+        Open secure version
+      </a>
+    ) : null;
+  } else if (a.running && a.socketStatus === "reconnecting") {
+    const waited = since ? Math.floor((Date.now() - since) / 1000) : 0;
+    text = `Can’t reach Jarvis — retrying automatically${waited ? ` (${waited}s)` : ""}.`;
+    fix =
+      waited >= 10 ? (
+        <button className="btn-secondary btn-sm" onClick={a.retryConnection}>
+          <Refresh size={14} /> Retry now
+        </button>
+      ) : null;
+  } else if (a.mic.error) {
+    text = a.mic.status === "denied" ? "Microphone blocked. Click the lock icon in the address bar, allow it, then restart the session." : a.mic.error;
+  } else if (a.running && a.agentState === "ERROR") {
+    text = a.detail || "Something went wrong.";
+    fix = (
+      <button className="btn-secondary btn-sm" onClick={a.cancel}>
+        Try again
+      </button>
+    );
+  }
+  if (!text) return null;
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
+      <Alert className="shrink-0 text-danger" />
+      <span className="min-w-0 flex-1">{text}</span>
+      {fix}
+    </div>
+  );
+}
+
 export default function VoiceAgent() {
   const a = useAgent();
   const [text, setText] = useState("");
+  const secure = useSecureContext();
+  const meta = STATE_META[a.agentState] ?? STATE_META.IDLE;
   const recording = a.agentState === "RECORDING";
-  const micOn = a.mic.status === "active";
-  const vision = a.config?.vision;
-  const modelsLoading = a.models?.loading || (a.running && a.agentState === "IDLE" && a.socketStatus === "connected");
+  const busy = a.running && !!meta.busy && !recording;
+  const mood = !a.running ? "off" : a.socketStatus !== "connected" && a.agentState !== "ERROR" ? "think" : meta.mood;
+  const status = !a.running ? "Not started" : a.socketStatus === "connecting" ? "Connecting" : meta.label;
+  const canRecord =
+    a.running && (a.listening || a.agentState === "AWAITING_CONFIRMATION" || a.agentState === "WAITING_FOR_WAKE_WORD");
 
   return (
-    <section className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Voice agent</h2>
-          <p className="text-sm text-slate-500">
-            Wake word, voice activity detection and transcription run locally on your machine.
+    <section className="card" aria-labelledby="session-title" data-testid="session-card">
+      <div className="flex flex-wrap items-center gap-4 p-5">
+        <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} />
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 id="session-title" className="text-[15px] font-semibold text-heading" aria-live="polite" data-testid="session-status">
+            {status}
+          </h2>
+          <p className="text-[13px] text-muted" data-testid="next-step">
+            {nextStep(a)}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1.5">
           {a.running ? (
             <button className="btn-secondary" onClick={a.stop}>
-              ■ Stop agent
+              <Stop size={14} /> Stop
             </button>
           ) : (
-            <button className="btn-primary" onClick={() => void a.start()}>
-              ▶ Start agent
+            <button className="btn-primary" onClick={() => void a.start()} disabled={!secure}>
+              <Play size={14} /> Start session
             </button>
           )}
+          <SettingsPopover />
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-5">
-        <MicIndicator level={a.mic.level} active={micOn && a.running} recording={recording} />
-        <div className="min-w-0 flex-1 space-y-2">
-          <AgentStatus state={a.agentState} detail={a.detail} />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-            <span className="flex items-center gap-2">
-              Mic:
-              <b className={micOn ? "text-emerald-600" : a.mic.status === "denied" ? "text-red-600" : "text-slate-600"}>
-                {a.mic.status}
-              </b>
-              <LevelBars level={a.mic.level} on={micOn} />
-            </span>
-            <span>
-              Backend: <b className={a.socketStatus === "connected" ? "text-emerald-600" : "text-slate-600"}>{a.socketStatus}</b>
-            </span>
-            <span>
-              Wake word:{" "}
-              <b className={a.wake.justDetected ? "text-brand-600" : a.listening ? "text-emerald-600" : "text-slate-600"}>
-                {a.wake.justDetected ? "detected!" : !a.wake.enabled ? "off" : a.listening ? "listening" : "paused"}
-              </b>
-            </span>
-            {a.speechActive ? <span className="font-semibold text-red-600">● speech detected</span> : null}
-          </div>
-          {a.mic.error ? <p className="text-sm text-red-600">{a.mic.error}</p> : null}
-          {modelsLoading ? (
-            <p className="text-xs text-amber-700">
-              Loading local speech models… the first run downloads the Whisper model, which can take a few minutes.
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-2">
-          {recording ? (
-            <button className="btn-danger" onClick={a.recordStop}>
-              ■ Stop recording
-            </button>
-          ) : (
-            <button
-              className="btn-secondary"
-              disabled={!a.running || !a.listening && a.agentState !== "AWAITING_CONFIRMATION" && a.agentState !== "WAITING_FOR_WAKE_WORD"}
-              onClick={a.recordStart}
-              title="Use this if the wake word is not recognised"
-            >
-              🎙 Record command
-            </button>
-          )}
-          <button className="btn-ghost" disabled={!a.running} onClick={a.cancel}>
-            Cancel
-          </button>
-        </div>
+      <div className="space-y-3 px-5 empty:hidden">
+        <Problem />
+        {busy ? <StepProgress state={a.agentState} /> : null}
+        {a.running && a.models?.loading ? (
+          <p className="text-xs text-faint">First start downloads the speech model — this can take a few minutes.</p>
+        ) : null}
       </div>
 
-      <div className="mt-4">
-        <PipelineSteps state={a.agentState} />
-      </div>
-
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg bg-slate-50 p-4">
-          <div className="label mb-1">Current transcription</div>
-          {a.transcript ? (
-            <>
-              <p className="text-[15px] leading-relaxed text-slate-900">“{a.transcript.text || "…"}”</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {a.transcript.language === "typed"
-                  ? "typed command"
-                  : `lang ${a.transcript.language} · ${a.transcript.processingSeconds.toFixed(2)}s · ${
-                      a.transcript.provider === "groq" ? "Groq Whisper" : "local Whisper"
-                    }`}
-              </p>
-            </>
-          ) : recording ? (
-            <div className="flex h-8 items-end gap-1">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span key={i} className="eq-bar h-full w-1.5 rounded bg-red-400" style={{ animationDelay: `${i * 0.12}s` }} />
-              ))}
-              <span className="ml-2 self-center text-sm text-slate-500">Listening…</span>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500">
-              {a.wake.phrases.length ? (
-                <>
-                  Say <b>“{a.wake.phrases[0]}”</b>, then e.g. “Capture this screen and circle the login button. It should
-                  be green.”
-                </>
-              ) : (
-                "Start the agent to begin."
-              )}
-            </p>
-          )}
-        </div>
-        <div className="rounded-lg bg-slate-50 p-4">
-          <div className="label mb-1">Understood command</div>
-          {a.command ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
-              <dt className="text-slate-500">Intent</dt>
-              <dd className="font-mono text-xs leading-5 text-slate-900">{a.command.intent}</dd>
-              <dt className="text-slate-500">Target</dt>
-              <dd className="text-slate-900">{a.command.target ?? (a.command.deictic ? "(pointed at — resolved by vision)" : "—")}</dd>
-              <dt className="text-slate-500">Change</dt>
-              <dd className="text-slate-900">{a.command.requested_change ?? "—"}</dd>
-              <dt className="text-slate-500">Shape</dt>
-              <dd className="text-slate-900">{a.command.annotation_type}</dd>
-            </dl>
-          ) : (
-            <p className="text-sm text-slate-500">Parsed intent, target and requested change appear here.</p>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-4 rounded-lg border border-slate-200">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
-          <span className="label">Conversation</span>
-          <span className="text-[11px] text-slate-400">
-            {a.voice.speaking ? "🔊 agent speaking…" : a.followup && recording ? "🎙 waiting for your reply (no wake word)" : ""}
-          </span>
-        </div>
+      <div className="mt-4 border-t border-line">
         <ConversationLog />
+        {a.command ? (
+          <p className="border-t border-line px-5 py-2 text-xs text-faint" data-testid="understood">
+            Understood: <span className="text-muted">{a.command.annotation_type}</span>
+            {a.command.target ? (
+              <>
+                {" "}
+                · <span className="text-muted">{a.command.target}</span>
+              </>
+            ) : null}
+            {a.command.requested_change ? (
+              <>
+                {" "}
+                → <span className="text-muted">{a.command.requested_change}</span>
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
       <form
-        className="mt-4 flex gap-2"
+        className="flex items-center gap-2 border-t border-line p-3"
         onSubmit={(e) => {
           e.preventDefault();
           a.sendText(text);
           setText("");
         }}
       >
+        {a.running ? (
+          recording ? (
+            <button type="button" className="btn-icon bg-accent text-accent-fg hover:bg-accent-hover hover:text-accent-fg" onClick={a.recordStop} aria-label="Stop recording">
+              <Stop size={14} />
+            </button>
+          ) : (
+            <button type="button" className="btn-icon" onClick={a.recordStart} disabled={!canRecord} aria-label="Record a command">
+              <Mic />
+            </button>
+          )
+        ) : null}
+        <label htmlFor="command-input" className="sr-only">
+          Type a command
+        </label>
         <input
-          className="input"
-          placeholder="Or type a command — e.g. “circle the signup link, it should be bigger”"
+          id="command-input"
+          className="input border-transparent bg-transparent focus:border-accent"
+          placeholder={
+            !a.running
+              ? "Start a session to type a command"
+              : recording
+                ? "Listening… press stop to type instead"
+                : busy
+                  ? "Working on it…"
+                  : "Or type what’s wrong…"
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
-          disabled={!a.running}
+          disabled={!a.running || busy || recording}
         />
-        <button className="btn-secondary" disabled={!a.running || !text.trim()}>
-          Send
+        {busy || recording ? (
+          <button type="button" className="btn-ghost btn-sm" onClick={a.cancel}>
+            <X size={14} /> Cancel
+          </button>
+        ) : null}
+        <button className="btn-icon" disabled={!a.running || busy || recording || !text.trim()} aria-label="Send command">
+          <Send />
         </button>
       </form>
-
-      <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-2">
-        <Toggle
-          checked={a.wake.enabled}
-          onChange={a.setWakeEnabled}
-          label="Wake word detection"
-          hint={a.wake.phrases.length ? `Active phrases: ${a.wake.phrases.join(", ")}` : undefined}
-        />
-        <Toggle
-          checked={a.voice.enabled}
-          onChange={a.voice.setEnabled}
-          label="Voice replies"
-          hint={
-            a.config?.tts?.available
-              ? `Agent talks back with Groq ${a.config.tts.model.split("/").pop()} and listens for your answer.`
-              : "Agent talks back with the browser voice and listens for your answer."
-          }
-        />
-        <div className="text-sm">
-          <span className="font-medium text-slate-800">Speech-to-text</span>
-          <span className="block text-xs text-slate-500">
-            {a.config?.stt?.provider === "groq"
-              ? `Groq ${a.config.stt.model} (only your instruction after the wake word is sent; local Whisper fallback)`
-              : `Local faster-whisper ${a.config?.whisper_model ?? ""}`}
-          </span>
-        </div>
-        <Toggle
-          checked={a.cloudConsent}
-          onChange={a.setCloudConsent}
-          label={`Allow sending screenshots to ${vision?.provider === "gemini" ? "Google Gemini" : "the vision provider"}`}
-          hint={
-            vision
-              ? vision.available
-                ? `Model: ${vision.model}. Only captured screenshots are sent — never audio.`
-                : `Unavailable: ${vision.reason}`
-              : "Required to auto-locate elements with cloud AI."
-          }
-        />
-      </div>
     </section>
   );
 }

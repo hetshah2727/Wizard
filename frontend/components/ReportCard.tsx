@@ -1,44 +1,55 @@
 import Link from "next/link";
 import type { ReportSummary } from "@/lib/types";
 import { assetUrl } from "@/services/api";
+import { ChevronRight } from "./icons";
+import ReportImage from "./ReportImage";
 
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function ReportCard({ report }: { report: ReportSummary }) {
+export function relativeDate(iso: string): string {
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
+  if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+/** One report as a scannable list row: thumbnail, title, requested change, when, status. */
+export default function ReportRow({ report }: { report: ReportSummary }) {
   return (
-    <Link
-      href={`/reports/${report.id}`}
-      className="card group flex flex-col overflow-hidden transition hover:border-brand-500/50 hover:shadow-md"
-    >
-      <div className="aspect-[16/10] overflow-hidden bg-slate-100">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+    <li>
+      <Link
+        href={`/reports/${report.id}`}
+        className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-subtle sm:px-5"
+        data-testid="report-row"
+      >
+        <ReportImage
           src={assetUrl(report.annotated_url)}
-          alt={report.title}
-          loading="lazy"
-          className="h-full w-full object-cover object-top transition group-hover:scale-[1.02]"
+          alt=""
+          compact
+          className="h-12 w-20 shrink-0 rounded-md border border-line object-cover object-top"
         />
-      </div>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <div className="flex items-center gap-2">
-          <h3 className="line-clamp-1 flex-1 text-sm font-semibold text-slate-900">{report.title}</h3>
-          {report.status === "draft" ? (
-            <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-orange-700">
-              draft
-            </span>
-          ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium text-fg">{report.title}</p>
+            {report.status === "draft" ? (
+              <span className="shrink-0 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
+            ) : null}
+          </div>
+          <p className="truncate text-[13px] text-muted">{report.requested_change || "No change described"}</p>
         </div>
-        <p className="line-clamp-2 text-xs text-slate-500">{report.requested_change || "—"}</p>
-        <div className="mt-auto flex justify-between pt-2 text-[11px] text-slate-400">
-          <span>{formatDate(report.created_at)}</span>
-          <span>
-            {report.annotation_count} annotation{report.annotation_count === 1 ? "" : "s"}
-          </span>
+        <div className="hidden shrink-0 text-right text-xs text-faint sm:block">
+          <p title={formatDate(report.created_at)}>{relativeDate(report.created_at)}</p>
+          <p>
+            {report.annotation_count} mark{report.annotation_count === 1 ? "" : "s"}
+          </p>
         </div>
-      </div>
-    </Link>
+        <ChevronRight className="shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
+      </Link>
+    </li>
   );
 }

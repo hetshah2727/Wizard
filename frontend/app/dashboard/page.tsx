@@ -2,39 +2,28 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import Diagnostics from "@/components/Diagnostics";
 import DraftPanel from "@/components/DraftPanel";
-import ReportCard from "@/components/ReportCard";
+import EmptyState from "@/components/EmptyState";
+import ReportRow from "@/components/ReportCard";
 import ScreenCapture from "@/components/ScreenCapture";
-import ScreenshotPreview from "@/components/ScreenshotPreview";
+import SetupChecklist from "@/components/SetupChecklist";
 import VoiceAgent from "@/components/VoiceAgent";
-import { useAgent } from "@/context/AgentContext";
-import type { ReportStats, ReportSummary } from "@/lib/types";
+import { Refresh } from "@/components/icons";
+import type { ReportSummary } from "@/lib/types";
 import { api } from "@/services/api";
 
-function StatCard({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="card p-4">
-      <div className="label">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
-      {hint ? <div className="text-xs text-slate-500">{hint}</div> : null}
-    </div>
-  );
-}
-
 export default function DashboardPage() {
-  const a = useAgent();
-  const [stats, setStats] = useState<ReportStats | null>(null);
-  const [recent, setRecent] = useState<ReportSummary[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<ReportSummary[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [s, r] = await Promise.all([api.stats(), api.listReports({ status: "saved", limit: 6 })]);
-      setStats(s);
+      const r = await api.listReports({ status: "saved", limit: 5 });
       setRecent(r.items);
-      setLoadError(null);
-    } catch (err) {
-      setLoadError((err as Error).message);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
     }
   }, []);
 
@@ -47,75 +36,53 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
-          <p className="text-sm text-slate-500">
-            Speak a bug, get an annotated screenshot and a structured report. The agent never changes your app.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-heading">Capture a bug</h1>
+        <p className="mt-1 text-sm text-muted">Point at the problem out loud. Jarvis marks it on a screenshot and files the report.</p>
       </div>
 
       {loadError ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          Cannot reach the backend: {loadError}. Start it with <code>uvicorn main:app --port 8000</code> in{" "}
-          <code>backend/</code>.
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
+          <span className="flex-1">Can’t reach Jarvis right now.</span>
+          <button className="btn-secondary btn-sm" onClick={() => void load()}>
+            <Refresh size={14} /> Retry
+          </button>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Total reports" value={stats?.total_reports ?? "–"} />
-        <StatCard label="Last 7 days" value={stats?.last_7_days ?? "–"} />
-        <StatCard label="Annotations" value={stats?.total_annotations ?? "–"} />
-        <StatCard
-          label="Agent"
-          value={a.running ? (a.socketStatus === "connected" ? "Running" : a.socketStatus) : "Stopped"}
-          hint={`Mic: ${a.mic.status} · Screen: ${a.screen.isSharing ? "sharing" : "not shared"}`}
-        />
-      </div>
-
+      <SetupChecklist />
       <DraftPanel />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <VoiceAgent />
-        <div className="space-y-6">
-          <ScreenCapture />
-          <ScreenshotPreview />
-        </div>
+        <ScreenCapture />
       </div>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Recent bug reports</h2>
-          <Link href="/reports" className="text-sm font-medium text-brand-600 hover:underline">
-            View all →
+      <section className="card overflow-hidden" aria-labelledby="recent-title">
+        <div className="flex items-center justify-between px-5 py-4">
+          <h2 id="recent-title" className="text-[15px] font-semibold text-heading">
+            Recent reports
+          </h2>
+          <Link href="/reports" className="text-[13px] font-semibold text-primary hover:underline">
+            View all
           </Link>
         </div>
-        {recent.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {recent === null ? (
+          <p className="border-t border-line px-5 py-6 text-[13px] text-faint">Loading…</p>
+        ) : recent.length ? (
+          <ul className="divide-y divide-line border-t border-line">
             {recent.map((r) => (
-              <ReportCard key={r.id} report={r} />
-            ))}
-          </div>
-        ) : (
-          <p className="card p-6 text-sm text-slate-500">No saved reports yet.</p>
-        )}
-      </section>
-
-      <section className="card p-5">
-        <h2 className="text-base font-semibold text-slate-900">Activity</h2>
-        {a.log.length ? (
-          <ul className="mt-2 max-h-52 space-y-1 overflow-auto font-mono text-xs text-slate-600">
-            {a.log.map((l, i) => (
-              <li key={i}>
-                <span className="text-slate-400">{new Date(l.at).toLocaleTimeString()}</span> {l.text}
-              </li>
+              <ReportRow key={r.id} report={r} />
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">Agent events will appear here.</p>
+          <div className="border-t border-line">
+            <EmptyState title="No reports yet" body="Start a session and say “Hey Visual” — your first report will show up here." />
+          </div>
         )}
       </section>
+
+      <Diagnostics />
     </div>
   );
 }

@@ -18,10 +18,17 @@ import { useMicrophone } from "./useMicrophone";
 import { type CapturedFrame, useScreenCapture } from "./useScreenCapture";
 import { useWakeWord } from "./useWakeWord";
 
+export interface ToastAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
 export interface Toast {
   id: number;
   level: "info" | "warning" | "error" | "success";
   message: string;
+  actions?: ToastAction[];
 }
 
 export interface TranscriptInfo {
@@ -88,10 +95,10 @@ export function useVoiceAgent() {
   wakeEnabledRef.current = wake.enabled;
 
   // ------------------------------------------------------------------ helpers
-  const toast = useCallback((level: Toast["level"], message: string) => {
+  const toast = useCallback((level: Toast["level"], message: string, actions?: ToastAction[]) => {
     const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, level, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), level === "error" ? 8000 : 5000);
+    setToasts((t) => [...t.slice(-3), { id, level, message, actions }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), level === "error" ? 8000 : actions ? 7000 : 5000);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
@@ -164,7 +171,10 @@ export function useVoiceAgent() {
         socketRef.current?.send({ type: "report.saved", report_id: d.id });
         applyDraft(null);
         setAnalysis(null);
-        toast("success", `Report saved: ${saved.title}`);
+        toast("success", `Report saved: ${saved.title}`, [
+          { label: "View", href: `/reports/${saved.id}` },
+          { label: "Undo", onClick: () => void undoSaveRef.current(saved.id) },
+        ]);
         addLog(`Report ${saved.id.slice(0, 8)} saved`);
         window.dispatchEvent(new CustomEvent("vva:reports-changed"));
       } catch (err) {
@@ -177,6 +187,24 @@ export function useVoiceAgent() {
     },
     [applyDraft, toast, addLog],
   );
+
+  // "Undo" on the saved toast: put the report back into draft review.
+  const undoSave = useCallback(
+    async (id: string) => {
+      try {
+        const r = await api.updateReport(id, { status: "draft" });
+        applyDraft(r);
+        socketRef.current?.send({ type: "draft.attach", report_id: r.id });
+        addLog(`Report ${id.slice(0, 8)} moved back to draft`);
+        window.dispatchEvent(new CustomEvent("vva:reports-changed"));
+      } catch (err) {
+        toast("error", `Undo failed: ${(err as Error).message}`);
+      }
+    },
+    [applyDraft, addLog, toast],
+  );
+  const undoSaveRef = useRef(undoSave);
+  undoSaveRef.current = undoSave;
 
   const discardDraft = useCallback(async () => {
     const d = draftRef.current;
@@ -351,7 +379,7 @@ export function useVoiceAgent() {
         setSocketStatus(s);
         if (s === "reconnecting") {
           setAgentState("ERROR");
-          setDetail("Connection to the backend lost — reconnecting…");
+          setDetail("Connection to Jarvis lost — reconnecting…");
         }
       },
     });
@@ -397,6 +425,26 @@ export function useVoiceAgent() {
     },
     [wake],
   );
+
+  /** Reconnect the backend socket right away instead of waiting for the next backoff retry. */
+  const retryConnection = useCallback(() => {
+    if (!socketRef.current) return;
+    const old = socketRef.current;
+    const socket = new AgentSocket({
+      onEvent: (e) => onEventRef.current(e),
+      onStatus: (s) => {
+        setSocketStatus(s);
+        if (s === "reconnecting") {
+          setAgentState("ERROR");
+          setDetail("Connection to Jarvis lost — reconnecting…");
+        }
+      },
+    });
+    old.close();
+    socketRef.current = socket;
+    socket.connect();
+    addLog("Reconnecting to Jarvis");
+  }, [addLog]);
 
   const recordStart = useCallback(() => socketRef.current?.send({ type: "record.start" }), []);
   const recordStop = useCallback(() => socketRef.current?.send({ type: "record.stop" }), []);
@@ -464,6 +512,7 @@ export function useVoiceAgent() {
     saveDraft,
     discardDraft,
     dismissToast,
+    retryConnection,
   };
 }
 

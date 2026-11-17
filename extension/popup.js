@@ -3,22 +3,42 @@ const set = (id, ok, text) => {
   $(id).textContent = text;
   $(id).className = ok === null ? "muted" : ok ? "ok" : "no";
 };
+let base = "";
+let defaultBase = "";
+let addrTouched = false;
+
+const LABELS = {
+  WAITING_FOR_WAKE_WORD: "Listening for “Hey Visual”",
+  RECORDING: "Listening to you",
+  TRANSCRIBING: "Understanding",
+  CAPTURING_SCREEN: "Capturing",
+  ANALYZING_SCREEN: "Finding the element",
+  ANNOTATING: "Marking it up",
+  AWAITING_CONFIRMATION: "Draft ready",
+  SAVING_REPORT: "Saving",
+  COMPLETED: "Saved",
+  ERROR: "Error",
+  IDLE: "Starting",
+};
 
 function refresh() {
   chrome.runtime.sendMessage({ type: "vva.status" }, (r) => {
     if (!r) return;
+    base = r.base || base;
+    defaultBase = r.defaultBase || defaultBase;
+    if (!addrTouched) $("base").value = base;
     const running = r.last && r.last.type === "agent.state";
     const sharing = running && !!r.last.screen_sharing;
-    set("backend", r.connected, r.connected ? "connected" : "not reachable");
-    set("agent", running, running ? "running" : "stopped");
-    set("sharing", sharing, sharing ? "yes" : "no");
-    set("state", null, running ? r.last.state.replaceAll("_", " ").toLowerCase() : "—");
+    set("backend", r.connected, r.connected ? "Connected" : "Not reachable");
+    set("agent", running, running ? "Running" : "Stopped");
+    set("sharing", sharing, sharing ? "Yes" : "No");
+    set("state", null, running ? LABELS[r.last.state] || r.last.state : "—");
     $("hint").textContent = !r.connected
-      ? "Backend not reachable (check jarvis-api on the server)."
+      ? "Can’t reach Jarvis. Check the address under “Jarvis address” below."
       : !running
-        ? "Open the agent and click Start agent."
+        ? "Open Jarvis and click Start session."
         : !sharing
-          ? "Share the tab you want to present from the agent page."
+          ? "Share the tab you want to test from Jarvis."
           : "The assistant shows on the right edge of the shared tab.";
   });
 }
@@ -26,10 +46,26 @@ function refresh() {
 $("inject").addEventListener("click", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   chrome.runtime.sendMessage({ type: "vva.inject", tabId: tab.id }, (r) => {
-    $("hint").textContent = r && r.ok ? "Added to this tab." : "This page can't show extensions (e.g. chrome:// pages).";
+    $("hint").textContent = r && r.ok ? "Added to this tab." : "This page can’t show extensions (e.g. chrome:// pages).";
   });
 });
-$("open").addEventListener("click", () => chrome.tabs.create({ url: "https://rag-dynamic-200-141-8-130.sslip.io/Jarvis/dashboard" }));
+$("open").addEventListener("click", () => chrome.tabs.create({ url: (base || defaultBase).replace(/\/$/, "") + "/dashboard" }));
+
+function saveBase(value) {
+  chrome.runtime.sendMessage({ type: "vva.setBase", base: value }, (r) => {
+    if (r && r.ok) {
+      addrTouched = false;
+      base = r.base;
+      $("base").value = r.base;
+      $("addrMsg").textContent = "Saved. Reconnecting…";
+    } else {
+      $("addrMsg").textContent = (r && r.error) || "Couldn’t save that address.";
+    }
+  });
+}
+$("base").addEventListener("input", () => (addrTouched = true));
+$("save").addEventListener("click", () => saveBase($("base").value));
+$("reset").addEventListener("click", () => saveBase(""));
 
 refresh();
 setInterval(refresh, 1500);

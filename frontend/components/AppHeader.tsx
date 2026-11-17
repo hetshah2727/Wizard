@@ -6,34 +6,38 @@ import { useAgent } from "@/context/AgentContext";
 import AgentStatus from "./AgentStatus";
 
 const NAV = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/reports", label: "Report history" },
+  { href: "/dashboard", label: "Capture" },
+  { href: "/reports", label: "Reports" },
 ];
+const LOGO = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/oeti-logo.png`;
 
 export default function AppHeader() {
   const pathname = usePathname();
   const agent = useAgent();
+  const onDashboard = pathname === "/dashboard";
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-slate-900">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">
-            <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={2}>
-              <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
-              <path d="M19 11a7 7 0 0 1-14 0M12 18v3" />
-            </svg>
+    <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+      {/* thin lime rule echoes the logo's outer ring */}
+      <div className="h-[3px] bg-brand-lime" aria-hidden="true" />
+      <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <Link href="/dashboard" className="flex shrink-0 items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LOGO} alt="Open Eyes Technologies" width={52} height={52} className="h-[52px] w-[52px]" data-testid="brand-logo" />
+          <span className="hidden leading-tight sm:block">
+            <span className="block text-[15px] font-semibold tracking-tight text-heading">Voice-to-Visual Agent</span>
+            <span className="block text-xs text-muted">Open Eyes Technologies</span>
           </span>
-          Voice-to-Visual Agent
         </Link>
-        <nav className="flex gap-1">
+        <nav className="flex gap-1" aria-label="Main">
           {NAV.map((n) => {
             const active = pathname === n.href || pathname.startsWith(n.href + "/");
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                  active ? "bg-slate-100 text-slate-900" : "text-slate-600 hover:text-slate-900"
+                aria-current={active ? "page" : undefined}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  active ? "bg-accent-soft text-heading" : "text-muted hover:text-heading"
                 }`}
               >
                 {n.label}
@@ -41,18 +45,12 @@ export default function AppHeader() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
-          {agent.running ? <AgentStatus state={agent.agentState} compact /> : null}
-          {agent.running ? (
-            <button className="btn-secondary py-1.5!" onClick={agent.stop}>
-              Stop agent
-            </button>
-          ) : (
-            <button className="btn-primary py-1.5!" onClick={() => void agent.start()}>
-              Start agent
-            </button>
-          )}
-        </div>
+        {/* The only Start button lives on the Capture page; elsewhere we just show the live session. */}
+        {agent.running && !onDashboard ? (
+          <Link href="/dashboard" className="ml-auto rounded-md px-2 py-1 hover:bg-subtle" data-testid="header-session">
+            <AgentStatus state={agent.agentState} />
+          </Link>
+        ) : null}
       </div>
     </header>
   );
