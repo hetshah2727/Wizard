@@ -2,7 +2,8 @@
 // to the on-page assistant in every tab. Also injects the assistant into tabs that were
 // already open before the extension was installed/reloaded.
 // the version lets the agent app tell the user when this extension needs a reload
-const STATUS_URL = "ws://localhost:8000/ws/status?v=" + chrome.runtime.getManifest().version;
+// Deployed backend (behind nginx at /Jarvis). For local dev use "ws://localhost:8000/ws/status?v=".
+const STATUS_URL = "wss://rag-dynamic-200-141-8-130.sslip.io/Jarvis/ws/status?v=" + chrome.runtime.getManifest().version;
 
 let ws = null;
 let retry = 0;

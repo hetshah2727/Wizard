@@ -14,7 +14,7 @@ function refresh() {
     set("sharing", sharing, sharing ? "yes" : "no");
     set("state", null, running ? r.last.state.replaceAll("_", " ").toLowerCase() : "—");
     $("hint").textContent = !r.connected
-      ? "Start the backend (start-backend.ps1)."
+      ? "Backend not reachable (check jarvis-api on the server)."
       : !running
         ? "Open the agent and click Start agent."
         : !sharing
@@ -29,7 +29,7 @@ $("inject").addEventListener("click", async () => {
     $("hint").textContent = r && r.ok ? "Added to this tab." : "This page can't show extensions (e.g. chrome:// pages).";
   });
 });
-$("open").addEventListener("click", () => chrome.tabs.create({ url: "http://localhost:3000/dashboard" }));
+$("open").addEventListener("click", () => chrome.tabs.create({ url: "https://rag-dynamic-200-141-8-130.sslip.io/Jarvis/dashboard" }));
 
 refresh();
 setInterval(refresh, 1500);
