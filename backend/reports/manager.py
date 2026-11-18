@@ -129,6 +129,39 @@ def add_elements(db: Session, report: Report, elements: list[VisionElement], tra
     return report
 
 
+def relocate_elements(db: Session, report: Report, elements: list[VisionElement], transcript: str) -> tuple[Report, int]:
+    """"Redo the marks": move the draft's AI annotations onto freshly located boxes.
+
+    Elements are matched to existing annotations by name (falling back to order when the model
+    renamed everything); shape, colour, number and comment of each mark stay the same.
+    Returns (report, number of marks moved)."""
+    from difflib import SequenceMatcher
+
+    ai = [a for a in report.annotations if a.source == "ai"]
+    pool = list(elements)
+    moved = 0
+    by_order = len(pool) == len(ai)
+    for i, a in enumerate(ai):
+        if not pool:
+            break
+        scored = [(SequenceMatcher(None, (a.element_name or "").lower(), e.element.lower()).ratio(), e) for e in pool]
+        ratio, best = max(scored, key=lambda t: t[0])
+        if ratio < 0.6:
+            if not by_order:
+                continue
+            best = elements[i] if elements[i] in pool else pool[0]
+        pool.remove(best)
+        b = best.bbox
+        if (a.x1, a.y1, a.x2, a.y2) != (b.x1, b.y1, b.x2, b.y2):
+            a.x1, a.y1, a.x2, a.y2 = b.x1, b.y1, b.x2, b.y2
+            moved += 1
+    report.transcription = (report.transcription + "\n" + transcript).strip()
+    render_and_store(report)
+    db.commit()
+    db.refresh(report)
+    return report, moved
+
+
 def save_audio(report_id: str, audio: np.ndarray) -> None:
     buf = io.BytesIO()
     pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16)

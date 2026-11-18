@@ -36,6 +36,7 @@ class ParsedCommand(BaseModel):
     comment: str | None = None
     requires_capture: bool = False  # user explicitly asked for a (new) screenshot
     deictic: bool = False  # "this"/"here" — vision should use cursor/focus hints
+    redo: bool = False  # "redo the circles" — re-locate the marks already on the draft
     raw_text: str = ""
     parser: str = "rules"
 

@@ -80,6 +80,15 @@ DISMISS_RE = re.compile(
 CANCEL_RE = re.compile(
     r"\b(cancel|discard|never ?mind|scrap (?:this|that|it)|delete (?:this|the) (?:draft|report)|start over)\b"
 )
+_MARK_WORDS = r"(?:circles?|marks?|markings?|annotations?|box(?:es)?|highlights?|arrows?|outlines?|rectangles?)"
+REDO_RE = re.compile(
+    r"\b(?:re-?do|re-?draw|re-?mark|re-?circle|fix|correct|adjust|re-?place)\s+(?:the|this|that|those|these|your|my|all)?\s*"
+    r"(?:the\s+)?" + _MARK_WORDS + r"\b"
+    r"|\b" + _MARK_WORDS + r"\s+(?:are|is)\s+(?:in\s+the\s+|at\s+the\s+)?(?:wrong|off|misplaced|not\s+(?:right|correct|accurate|aligned))\b"
+    r"|\b(?:wrong|incorrect)\s+(?:place|spot|position|area)s?\b"
+    r"|\bnot\s+(?:in|at|on)\s+(?:the\s+)?(?:right|correct|perfect|exact)\s+(?:place|spot|position|area)s?\b"
+    r"|\b(?:circle|mark)\s+(?:it|them)\s+(?:again|properly|correctly|accurately)\b"
+)
 COMMENT_RE = re.compile(r"\b(?:add|put|write|leave|insert)\s+(?:a\s+)?(?:comment|note|remark)\b|\bcomment\s+(?:here|saying|that)\b")
 EXPLICIT_COMMENT_RE = re.compile(
     r"(?:saying|that says|which says|with the text|stating|reading|comment(?:ing)?\s*:)\s+[\"']?(?P<c>.+?)[\"']?\s*$"
@@ -300,6 +309,9 @@ def parse_command(text: str, wake_phrases: list[str] | None = None) -> ParsedCom
         return ParsedCommand(intent=Intent.CANCEL, raw_text=raw)
 
     wants_capture = bool(CAPTURE_RE.search(t))
+    if REDO_RE.search(t) and not wants_capture:
+        # "redo the circle, it's not in the right place": re-locate the existing marks precisely
+        return ParsedCommand(intent=Intent.ANNOTATE_ELEMENT, redo=True, raw_text=raw)
     is_comment = bool(COMMENT_RE.search(t))
 
     # "save this report" — but not "capture this screen and save", which is annotate+save later

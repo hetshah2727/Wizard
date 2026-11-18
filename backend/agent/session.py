@@ -27,7 +27,17 @@ from capture.image_processor import ProcessedImage
 from config import settings
 from database import SessionLocal
 from intelligence.command_parser import focus_command, mask_profanity, parse_command
-from intelligence.schemas import CursorHint, Intent, ParsedCommand, VisionRequest, VisionResult, VisionStatus
+from intelligence.schemas import (
+    AnnotationType,
+    BBox,
+    CursorHint,
+    Intent,
+    ParsedCommand,
+    VisionElement,
+    VisionRequest,
+    VisionResult,
+    VisionStatus,
+)
 from intelligence.vision_provider import locate_elements
 from realtime.events import (
     AgentCancel, AgentState, CaptureManual, CommandText, DraftAttach, DraftDiscarded, Ping, Playback, RecordStart,
@@ -94,10 +104,14 @@ class AgentSession:
         self._record_manual = False
         self._record_seed: np.ndarray | None = None
         self._record_followup = False
+        self._record_followup_limit: float | None = None
 
         # spoken replies: mic audio is ignored while the agent talks (no self-triggering);
         # if the reply asked a question, we listen for the answer without the wake word.
         self._playing = False
+        self._greeted_share = False  # greeted for the current screen share
+        self._followup_force = False  # the pending question listens even with the wake word off
+        self._followup_limit: float | None = None  # per-question answer window (seconds)
         self._playing_since = 0.0
         self._followup_pending = False
 
@@ -145,8 +159,13 @@ class AgentSession:
             if event.wake_word_enabled is not None:
                 self.wake_enabled = event.wake_word_enabled
             if event.screen_sharing is not None:
+                was_sharing = self.screen_sharing
                 self.screen_sharing = event.screen_sharing
+                if self.screen_sharing and not was_sharing:
+                    self._greeted_share = False
+                    self._spawn(self._greet_share())
                 if not self.screen_sharing:
+                    self._greeted_share = False
                     for rid, fut in list(self._pending_shots.items()):
                         if not fut.done():
                             fut.set_exception(AgentError("screen_share_ended", "Screen sharing was stopped."))
@@ -208,10 +227,11 @@ class AgentSession:
                 self._playing, self._playing_since = True, time.monotonic()
             else:
                 self._playing = False
-                if self._followup_pending and self.mode == "listen" and self.wake_enabled:
+                if self._followup_pending and self.mode == "listen" and (self.wake_enabled or self._followup_force):
                     self._followup_pending = False
                     await self._begin_recording(manual=False, followup=True)
                 self._followup_pending = False
+                self._followup_force = False
         elif isinstance(event, Ping):
             await self.send(ev("pong", t=event.t))
 
@@ -248,6 +268,17 @@ class AgentSession:
             except Exception as exc:
                 logger.warning("openWakeWord unavailable for session: %s", exc)
         await self._back_to_listening()
+        if self.screen_sharing:
+            await self._greet_share()
+
+    async def _greet_share(self) -> None:
+        """Tab sharing just started: greet the user and listen for their answer (no wake word needed)."""
+        if (self._greeted_share or not settings.share_greeting or not self.started or self.closed
+                or not registry.speech_ready or self._wake_seg is None or self.mode != "listen" or self._busy()):
+            return  # not ready yet (_start greets once models are loaded) or busy with a command
+        self._greeted_share = True
+        self._followup_limit = settings.share_greeting_reply_seconds
+        await self._say(settings.share_greeting, expects_reply=True, force_listen=True)
 
     async def _back_to_listening(self) -> None:
         if self.closed:
@@ -395,7 +426,7 @@ class AgentSession:
                 actions.append(("record_end", e.audio, "silence"))
                 return actions
         elapsed = self._record_samples / SAMPLE_RATE
-        no_speech_limit = (settings.voice_followup_seconds if self._record_followup
+        no_speech_limit = ((self._record_followup_limit or settings.voice_followup_seconds) if self._record_followup
                            else settings.command_no_speech_timeout_seconds)
         if not self._record_speech_seen and not self._cmd_seg.in_speech and elapsed > no_speech_limit:
             actions.append(("record_end", None, "no_speech"))
@@ -440,6 +471,7 @@ class AgentSession:
         self._record_speech_seen = False
         self._record_manual = manual
         self._record_followup = followup
+        self._record_followup_limit, self._followup_limit = (self._followup_limit if followup else None), None
         self._utterance_id = uuid.uuid4().hex[:12]
         self.mode = "record"
         await self.send(ev("recording.started", utterance_id=self._utterance_id, manual=manual, followup=followup))
@@ -529,7 +561,7 @@ class AgentSession:
         await self._handle_text(text, uid, audio, "voice")
 
     # ------------------------------------------------------------------ spoken replies
-    async def _say(self, text: str, expects_reply: bool = False) -> None:
+    async def _say(self, text: str, expects_reply: bool = False, force_listen: bool = False) -> None:
         """Speak a short reply (Groq TTS, or the browser's voice as fallback). If it asks a
         question, the agent listens for the answer right after playback — no wake word needed."""
         audio_id = None
@@ -538,6 +570,9 @@ class AgentSession:
         except (asyncio.TimeoutError, Exception) as exc:
             logger.debug("TTS skipped: %s", exc)
         self._followup_pending = expects_reply
+        self._followup_force = expects_reply and force_listen
+        if not force_listen:
+            self._followup_limit = None  # only the share greeting gets the longer answer window
         await self.send(ev("agent.say", text=text, expects_reply=expects_reply,
                            audio_url=f"/api/tts/{audio_id}" if audio_id else None))
 
@@ -600,6 +635,10 @@ class AgentSession:
             self._arm_save_timeout()
             return
 
+        if cmd.redo:
+            await self._redo_marks(cmd, uid)
+            return
+
         if cmd.needs_vision:
             self._say_soon(f"Okay, looking for the {cmd.target}." if cmd.target else "Okay, let me take a look.")
 
@@ -634,6 +673,41 @@ class AgentSession:
         await self.send(ev("draft.ready", report=report, appended=True, analysis=_analysis_payload(vision)))
         await self._back_to_listening()
         await self._say(*_draft_reply(cmd, vision))
+
+    async def _redo_marks(self, cmd: ParsedCommand, uid: str) -> None:
+        """Re-locate the marks already on the draft ("redo the circles, they're in the wrong place")."""
+        info = await asyncio.to_thread(self._load_draft_marks, self.draft_id) if self.draft_id else None
+        if not info or not info[3]:
+            await self._back_to_listening()
+            await self._say("There are no marks to redo yet. Tell me what to circle, for example: "
+                            "circle the save button.", expects_reply=True)
+            return
+        png, w, h, marks = info
+        names = [m.element for m in marks]
+        self._say_soon("Okay, I'll re-check the marks.")
+        shot = Screenshot(ProcessedImage(png_bytes=png, width=w, height=h, source_mime="image/png"), None)
+        listing = "; ".join(names)
+        relocate = ParsedCommand(
+            intent=Intent.ANNOTATE_ELEMENT, target=listing, annotation_type=marks[0].shape, shape_explicit=True,
+            redo=True, raw_text=(f"Precisely locate each of these elements again, one entry per element, using exactly "
+                                 f"these names: {listing}. The previous boxes were inaccurate. ({cmd.raw_text})"))
+        vision = await self._analyze(shot, relocate)
+        found = vision.elements or vision.candidates
+        if not found:
+            # cloud vision unavailable / nothing found: still tighten the existing marks locally
+            from intelligence.refine import refine_elements
+
+            found = await asyncio.to_thread(refine_elements, marks, png)
+        await self.set_state(AgentState.ANNOTATING, "Moving the marks onto the right elements…")
+        report, moved = await asyncio.to_thread(self._relocate_in_draft, self.draft_id, found, cmd.raw_text)
+        await self.send(ev("draft.ready", report=report, appended=False, analysis=_analysis_payload(vision)))
+        await self._back_to_listening()
+        if moved:
+            await self._say(f"Done. I moved {moved} {'mark' if moved == 1 else 'marks'} onto the right "
+                            "places. Should I save the report?", expects_reply=True)
+        else:
+            await self._say("The marks were already on those elements. If one is still wrong, tell me which "
+                            "element you mean, or adjust it on the screenshot.", expects_reply=True)
 
     async def _request_screenshot(self, uid: str) -> Screenshot:
         if not self.screen_sharing:
@@ -691,6 +765,26 @@ class AgentSession:
                 raise AgentError("draft_missing", "The current draft no longer exists.")
             report = manager.add_elements(db, report, vision.elements, cmd.raw_text, cmd)
             return manager.to_out(report).model_dump(mode="json")
+
+    def _load_draft_marks(self, rid: str) -> tuple[bytes, int, int, list[VisionElement]] | None:
+        with SessionLocal() as db:
+            r = manager.get_report(db, rid)
+            if r is None or r.status != "draft":
+                return None
+            marks = [VisionElement(element=a.element_name or "UI element",
+                                   bbox=BBox(x1=a.x1, y1=a.y1, x2=a.x2, y2=a.y2),
+                                   shape=AnnotationType(a.annotation_type), comment=a.comment or "",
+                                   confidence=a.confidence or 0.0, source=a.source)
+                     for a in r.annotations if a.source == "ai"]
+            return get_storage().read_bytes(r.original_image_path), r.image_width, r.image_height, marks
+
+    def _relocate_in_draft(self, rid: str, elements: list[VisionElement], transcript: str) -> tuple[dict, int]:
+        with SessionLocal() as db:
+            report = manager.get_report(db, rid)
+            if report is None:
+                raise AgentError("draft_missing", "The current draft no longer exists.")
+            report, moved = manager.relocate_elements(db, report, elements, transcript)
+            return manager.to_out(report).model_dump(mode="json"), moved
 
     def _load_draft_image(self, rid: str) -> tuple[bytes, int, int] | None:
         with SessionLocal() as db:

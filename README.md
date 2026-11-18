@@ -50,6 +50,8 @@ save (REST PUT) ─────────────────────�
 - **Wake word, two local engines.** You can enable both at once.
   - **openWakeWord** neural models. The default model is `hey_jarvis`; you can also use a custom `hey_visual.onnx` (see below).
   - **Soft voices.** Quiet microphone input is boosted (up to 4×, `INPUT_MAX_GAIN`) before wake-word and speech detection, and the wake threshold is `0.4`, so a lower-voiced "Hey Jarvis" still wakes the agent. Loud speech is never changed, and background hiss doesn't raise the gain. "Hey Jarvis" is also a transcript-spotting phrase, as a backup for the neural model.
+  - **Greeting on share.** When you start sharing a tab, Jarvis says "Hey! Jarvis this side. Tell me what you want me to mark." and then records your answer straight away, with no wake word, for up to 12 seconds (`SHARE_GREETING`, `SHARE_GREETING_REPLY_SECONDS`). If you say nothing, it goes back to waiting for "Hey Jarvis".
+  - **Accurate marks.** Every box from the AI is checked against the screenshot before it is drawn. The text on screen (for example "TOTAL INVOICED") and the real card and button edges are used to move a misplaced mark onto its element and to tighten a loose one (`VISION_REFINE`). Saying "redo the circles" or "they're in the wrong place" re-locates the marks on the current draft.
   - **Transcript keyword spotting.** Short speech segments are transcribed with Whisper and fuzzy-matched against `WAKE_PHRASE` ("Hey Visual", including mishearings such as "Hey Vishal"). This needs no training. You can say the wake phrase and the command in one breath.
 - **Command understanding.**
   - A deterministic parser handles these intents: `capture_screen`, `annotate_element`, `highlight_region`, `add_comment`, `save_report` and `cancel`.

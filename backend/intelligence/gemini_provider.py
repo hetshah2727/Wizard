@@ -57,6 +57,8 @@ Rules:
 - Only return elements that are actually visible in the screenshot. NEVER guess or invent boxes.
 - Coordinates: box_2d = [ymin, xmin, ymax, xmax] on a 0-1000 normalised grid of THIS image.
   Boxes must tightly enclose the whole element (e.g. the full button, not just its label).
+  For a grid of similar elements (cards, tiles), measure each one separately from its own
+  visible border: the box must contain that element's title text and nothing of its neighbours.
 - If the instruction says "this"/"here"/"that", prefer the element under or nearest to the visible
   mouse cursor, focus ring or the provided cursor hint.
 - If several elements match equally well, return status "ambiguous" and list each plausible

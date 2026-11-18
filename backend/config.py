@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     groq_tts_model: str = "canopylabs/orpheus-v1-english"
     groq_tts_voice: str = "hannah"
     groq_timeout_seconds: float = 20.0
+    share_greeting: str = "Hey! Jarvis this side. Tell me what you want me to mark."  # spoken when tab sharing starts ("" = off)
+    share_greeting_reply_seconds: float = 12.0  # how long to wait for an answer to the greeting
     voice_followup_seconds: float = 6.0  # after the agent asks a question, listen this long without wake word
 
     # ------------------------------------------------------------- wake word
@@ -119,6 +121,7 @@ class Settings(BaseSettings):
     gemini_fallback_models: str = ""
     gemini_thinking_budget: int | None = None
     vision_min_confidence: float = 0.55
+    vision_refine: bool = True  # snap AI boxes onto real UI edges / on-screen text (local OCR + OpenCV)
     vision_max_image_side: int = 2560  # downscale before upload (coords are normalised)
     ocr_fallback_enabled: bool = True
     ocr_language: str = "en"

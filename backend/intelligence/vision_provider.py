@@ -8,6 +8,7 @@ implementing ``locate`` and registering it in :func:`_build_provider`.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from abc import ABC, abstractmethod
 
@@ -140,6 +141,42 @@ async def locate_elements(request: VisionRequest, *, cloud_consent: bool) -> Vis
     primary = get_provider(settings.vision_provider)
     result: VisionResult | None = None
     notes: list[str] = []
+    # OCR for box refinement runs while the cloud model thinks, so it adds ~no latency
+    words_task = None
+    if settings.vision_refine and primary is not None and settings.vision_provider != "ocr":
+        from intelligence.refine import ocr_words
+
+        words_task = asyncio.create_task(asyncio.to_thread(ocr_words, request.image_bytes))
+    try:
+        result = await _locate(primary, request, cloud_consent, notes)
+    except BaseException:
+        if words_task:
+            words_task.cancel()
+        raise
+    if words_task is not None:
+        words = await words_task
+        if result.provider == primary.name and (result.elements or result.candidates):
+            result = await asyncio.to_thread(_refined, result, request.image_bytes, words)
+    return result
+
+
+def _refined(result: VisionResult, png: bytes, words) -> VisionResult:
+    """Snap AI boxes onto the real UI elements (see intelligence.refine); never fails the request."""
+    from intelligence.refine import refine_elements
+
+    try:
+        return result.model_copy(update={
+            "elements": refine_elements(result.elements, png, words),
+            "candidates": refine_elements(result.candidates, png, words),
+        })
+    except Exception as exc:  # refinement is best-effort
+        logger.warning("Box refinement failed: %s", exc)
+        return result
+
+
+async def _locate(primary: VisionProvider | None, request: VisionRequest, cloud_consent: bool,
+                  notes: list[str]) -> VisionResult:
+    result: VisionResult | None = None
 
     if primary is None:
         notes.append("AI vision is disabled.")
