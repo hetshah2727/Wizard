@@ -454,16 +454,29 @@ details.collapsible[open]::details-content { block-size: auto; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .float { animation: float 3.2s ease-in-out infinite; }
 
-/* chat screenshot message: shutter flash, then a coloured-pencil stroke traced over the captured copy */
-@keyframes snip-flash { from { opacity: 0.85; } to { opacity: 0; } }
-.snip-flash { animation: snip-flash 420ms var(--ease-out) both; }
-@keyframes pencil-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.pencil-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0.92;
-  animation-name: pencil-draw;
-  animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
-  animation-fill-mode: forwards;
-}
+/* chat screenshot message */
 .shot-msg { box-shadow: var(--shadow); }
+
+/* capture stage: gradient ring (turns while working), inspect grid, scan beam, glowing brackets */
+.stage-ring {
+  background: conic-gradient(from 0deg, transparent 0 55%, rgb(74 144 226 / 0.9) 70%, rgb(139 124 246 / 0.85) 82%, transparent 92%);
+}
+.stage-shell { background: var(--line); box-shadow: var(--shadow-pop), 0 18px 50px -20px rgb(74 144 226 / 0.45); }
+.stage-shell[data-phase="done"] .stage-ring { background: linear-gradient(135deg, rgb(39 174 96 / 0.7), rgb(74 144 226 / 0.6)); }
+.stage-shell[data-phase="error"] .stage-ring { background: rgb(231 76 60 / 0.7); }
+.stage-grid {
+  background-image:
+    linear-gradient(rgb(74 144 226 / 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(74 144 226 / 0.13) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
+}
+.stage-scan {
+  background: linear-gradient(to bottom, transparent, rgb(74 144 226 / 0.18) 70%, rgb(140 200 255 / 0.95) 96%, transparent);
+  box-shadow: 0 6px 18px -6px rgb(74 144 226 / 0.9);
+}
+.stage-glow { filter: drop-shadow(0 0 4px rgb(74 144 226 / 0.85)); }
+
+/* a report that just arrived from the agent: brief glow so the eye finds it */
+@keyframes row-new { 0% { background: rgb(74 144 226 / 0.16); box-shadow: inset 3px 0 0 var(--accent); } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.row-new { animation: row-new 4s var(--ease-out) both; }

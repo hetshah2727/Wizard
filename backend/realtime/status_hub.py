@@ -21,11 +21,12 @@ from config import settings
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-EXPECTED_EXTENSION_VERSION = "1.5.0"
+EXPECTED_EXTENSION_VERSION = "1.6.0"
 
 FORWARDED = {
     "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",
-    "transcription.result", "screenshot.request", "screenshot.captured", "draft.ready", "error", "agent.say",
+    "transcription.result", "command.parsed", "screenshot.request", "screenshot.captured", "draft.ready", "error",
+    "agent.say",
 }
 
 
@@ -51,6 +52,10 @@ class StatusHub:
                     "original_url": r.get("original_url", ""), "annotated_url": r.get("annotated_url", ""),
                     "marks": [{k: a.get(k) for k in ("x1", "y1", "x2", "y2", "annotation_type", "color",
                                                        "comment", "element_name")} for a in anns[:12]]}
+        if t == "command.parsed":  # what the overlay shows while the AI inspects the screenshot
+            c = event.get("command") or {}
+            return {"type": t, "target": c.get("target"), "requested_change": c.get("requested_change"),
+                    "comment": c.get("comment"), "requires_capture": c.get("requires_capture")}
         if t == "transcription.result":
             return {"type": t, "text": event.get("text", "")}
         if t == "agent.say":

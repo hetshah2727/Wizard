@@ -98,12 +98,14 @@ def render_annotations(original_png: bytes, annotations: list[RenderAnnotation])
             end = edge_point_towards(box, label_center)
             draw_arrow(draw, start, end, color, stroke)
         else:
-            # thin leader line from label to shape when they are not adjacent
+            # the comment always points at its element: pencil leader ending in a dot on the mark
             start = edge_point_towards((label.x1, label.y1, label.x2, label.y2), ((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2))
             end = edge_point_towards(label_box, label_center)
-            if abs(start[0] - end[0]) + abs(start[1] - end[1]) > gap * 1.5:
-                leader_w = max(2, stroke - 1)
+            leader_w = max(2, stroke - 1)
+            if abs(start[0] - end[0]) + abs(start[1] - end[1]) > 2:
                 draw_pencil(overlay, [line_stroke(start, end, seed ^ 0x5bd1e995)], color, leader_w, seed, 0.85)
+            dot = max(3, stroke)
+            draw.ellipse((end[0] - dot, end[1] - dot, end[0] + dot, end[1] + dot), fill=color + (235,))
 
         draw_callout(draw, label, lines, font, color, padding, line_h, title=title_lines[0], title_font=title_font)
 

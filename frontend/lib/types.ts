@@ -58,6 +58,7 @@ export interface ReportSummary {
   status: "draft" | "saved";
   command_intent: string;
   requested_change: string;
+  transcription?: string;
   created_at: string;
   annotation_count: number;
   annotated_url: string;

@@ -12,6 +12,7 @@ import type {
   ServerEvent,
 } from "@/lib/types";
 import type { ChatShot } from "@/components/ScreenshotMessage";
+import { FREEZE_MS, markPlan } from "@/lib/capturePlan";
 import { api, stripAnnotation } from "@/services/api";
 import { AgentSocket, type SocketStatus } from "@/services/websocket";
 import { useAgentVoice } from "./useAgentVoice";
@@ -52,6 +53,23 @@ export interface ChatTurn {
   shot?: ChatShot;
 }
 
+/** One capture → inspect → mark → deliver run, driven by real pipeline events. */
+export type CapturePhase = "capturing" | "inspecting" | "marking" | "done" | "error";
+export interface CaptureRun {
+  id: number;
+  phase: CapturePhase;
+  /** the frame grabbed from the shared tab (local blob URL) — shown frozen while the AI works */
+  frameUrl: string | null;
+  width: number;
+  height: number;
+  target: string | null;
+  instruction: string;
+  report: Report | null;
+  analysis: Analysis | null;
+  error: string | null;
+  startedAt: number;
+}
+
 export interface LogEntry {
   at: number;
   text: string;
@@ -83,6 +101,11 @@ export function useVoiceAgent() {
   const [chat, setChat] = useState<ChatTurn[]>([]);
   const [followup, setFollowup] = useState(false);
   const chatId = useRef(0);
+  const [run, setRunState] = useState<CaptureRun | null>(null);
+  const runRef = useRef<CaptureRun | null>(null);
+  const runTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const runSeq = useRef(0);
+  const lastCmdRef = useRef<ParsedCommand | null>(null);
 
   const socketRef = useRef<AgentSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
@@ -111,6 +134,31 @@ export function useVoiceAgent() {
     if (!text.trim() && !shot) return;
     setChat((c) => [...c, { id: ++chatId.current, role, text, meta, shot, at: Date.now() }].slice(-30));
   }, []);
+
+  const setRun = useCallback((r: CaptureRun | null) => {
+    const prev = runRef.current;
+    if (prev?.frameUrl && prev.frameUrl !== r?.frameUrl) {
+      const old = prev.frameUrl;
+      setTimeout(() => URL.revokeObjectURL(old), 2000); // let the exit animation finish first
+    }
+    runRef.current = r;
+    setRunState(r);
+  }, []);
+  const clearRunTimers = useCallback(() => {
+    runTimers.current.forEach(clearTimeout);
+    runTimers.current = [];
+  }, []);
+  const patchRun = useCallback(
+    (id: number, patch: Partial<CaptureRun>) => {
+      const cur = runRef.current;
+      if (cur && cur.id === id) setRun({ ...cur, ...patch });
+    },
+    [setRun],
+  );
+  const dismissRun = useCallback(() => {
+    clearRunTimers();
+    setRun(null);
+  }, [clearRunTimers, setRun]);
 
   const addLog = useCallback((text: string) => {
     setLog((l) => [{ at: Date.now(), text }, ...l].slice(0, 40));
@@ -248,14 +296,41 @@ export function useVoiceAgent() {
         const pending = framesRef.current.get(utteranceId) ?? grabFrame();
         framesRef.current.delete(utteranceId);
         const frame = await pending;
+        // the frame is in hand: freeze it on the capture stage while it uploads and the AI inspects it
+        clearRunTimers();
+        const id = ++runSeq.current;
+        const cmd = lastCmdRef.current;
+        setRun({
+          id,
+          phase: "capturing",
+          frameUrl: URL.createObjectURL(frame.blob),
+          width: frame.width,
+          height: frame.height,
+          target: cmd?.target ?? null,
+          instruction: cmd?.comment || cmd?.requested_change || cmd?.raw_text || "",
+          report: null,
+          analysis: null,
+          error: null,
+          startedAt: Date.now(),
+        });
+        runTimers.current.push(
+          setTimeout(() => {
+            if (runRef.current?.id === id && runRef.current.phase === "capturing") patchRun(id, { phase: "inspecting" });
+          }, FREEZE_MS),
+        );
         await api.uploadScreenshot(sid, requestId, frame.blob, null);
         addLog(`Screenshot ${frame.width}×${frame.height} uploaded`);
       } catch (err) {
         const reason = (err as Error).message || "capture failed";
+        const cur = runRef.current;
+        if (cur && (cur.phase === "capturing" || cur.phase === "inspecting")) {
+          clearRunTimers();
+          patchRun(cur.id, { phase: "error", error: `Couldn’t capture the tab: ${reason}` });
+        }
         socketRef.current?.send({ type: "screenshot.unavailable", request_id: requestId, reason });
       }
     },
-    [grabFrame, addLog],
+    [grabFrame, addLog, clearRunTimers, setRun, patchRun],
   );
 
   // ------------------------------------------------------------------ server events
@@ -320,6 +395,7 @@ export function useVoiceAgent() {
           break;
         case "command.parsed":
           setCommand(e.command);
+          lastCmdRef.current = e.command;
           break;
         case "screenshot.request":
           void handleScreenshotRequest(e.request_id, e.utterance_id);
@@ -327,17 +403,48 @@ export function useVoiceAgent() {
         case "draft.ready":
           applyDraft(e.report);
           setAnalysis(e.analysis);
-          // the annotated copy goes into the conversation as a visual message
-          addChat("agent", "", undefined, {
-            reportId: e.report.id,
-            title: e.report.title,
-            transcription: e.report.transcription,
-            width: e.report.image_width,
-            height: e.report.image_height,
-            originalUrl: e.report.original_url,
-            annotatedUrl: e.report.annotated_url,
-            annotations: e.report.annotations,
-          });
+          {
+            // the AI's boxes are in: the stage marks them with the stylus, then the finished report
+            // is delivered to the chat at the exact moment the stage reveals it
+            const r = e.report;
+            const shown = e.appended ? r.annotations.slice(-1) : r.annotations; // follow-up: only the new mark
+            const plan = markPlan(shown, r.image_width, r.image_height);
+            const cur = runRef.current;
+            clearRunTimers();
+            const id = cur && (cur.phase === "capturing" || cur.phase === "inspecting") ? cur.id : ++runSeq.current;
+            setRun({
+              id,
+              phase: "marking",
+              frameUrl: cur && cur.id === id ? cur.frameUrl : null,
+              width: r.image_width,
+              height: r.image_height,
+              target: cur?.target ?? lastCmdRef.current?.target ?? null,
+              instruction: cur?.instruction || lastCmdRef.current?.comment || r.requested_change || r.transcription,
+              report: { ...r, annotations: shown },
+              analysis: e.analysis,
+              error: null,
+              startedAt: cur && cur.id === id ? cur.startedAt : Date.now(),
+            });
+            const shot = {
+              reportId: r.id,
+              title: r.title,
+              transcription: r.transcription,
+              width: r.image_width,
+              height: r.image_height,
+              originalUrl: r.original_url,
+              annotatedUrl: r.annotated_url,
+              annotations: r.annotations,
+            };
+            runTimers.current.push(
+              setTimeout(() => {
+                patchRun(id, { phase: "done" });
+                addChat("agent", "", undefined, shot);
+              }, plan.total),
+              setTimeout(() => {
+                if (runRef.current?.id === id && runRef.current.phase === "done") setRun(null);
+              }, plan.total + 12_000),
+            );
+          }
           if (e.analysis && e.analysis.status !== "success") toast("warning", e.analysis.message);
           addLog(
             `${e.appended ? "Annotation added to" : "Draft"} ${e.report.id.slice(0, 8)} — ${e.report.annotations.length} annotation(s)`,
@@ -360,15 +467,22 @@ export function useVoiceAgent() {
         case "notice":
           toast(e.level === "warning" ? "warning" : "info", e.message);
           break;
-        case "error":
+        case "error": {
+          const cur = runRef.current;
+          if (cur && (cur.phase === "capturing" || cur.phase === "inspecting")) {
+            clearRunTimers();
+            patchRun(cur.id, { phase: "error", error: e.message });
+            runTimers.current.push(setTimeout(() => runRef.current?.id === cur.id && setRun(null), 10_000));
+          }
           toast("error", e.message);
           addLog(`Error (${e.code}): ${e.message}`);
           break;
+        }
         case "pong":
           break;
       }
     },
-    [wake, voice, addChat, addLog, grabFrame, handleScreenshotRequest, applyDraft, saveDraft, toast],
+    [wake, voice, addChat, addLog, grabFrame, handleScreenshotRequest, applyDraft, saveDraft, toast, clearRunTimers, setRun, patchRun],
   );
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
@@ -412,6 +526,7 @@ export function useVoiceAgent() {
     mic.stop();
     screen.stop();
     voice.stop();
+    dismissRun();
     setRunning(false);
     setSessionId(null);
     setAgentState("IDLE");
@@ -419,7 +534,7 @@ export function useVoiceAgent() {
     setListening(false);
     setSpeechActive(false);
     addLog("Agent stopped");
-  }, [mic, screen, voice, addLog]);
+  }, [mic, screen, voice, addLog, dismissRun]);
 
   useEffect(() => () => socketRef.current?.close(), []);
 
@@ -512,6 +627,8 @@ export function useVoiceAgent() {
     voice,
     chat,
     followup,
+    run,
+    dismissRun,
     start,
     stop,
     shareScreen,

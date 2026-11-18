@@ -124,6 +124,11 @@ export const Camera = (p: P) => (
     <circle cx="12" cy="13" r="3" />
   </Svg>
 );
+export const Scan = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10" />
+  </Svg>
+);
 export const ImageOff = (p: P) => (
   <Svg {...p}>
     <path d="M2 2l20 20M10.41 10.41a2 2 0 1 1-2.83-2.83M13.5 13.5 6 21M18 12l3 3M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.05-.22 1.41-.59M21 15V5a2 2 0 0 0-2-2H9" />

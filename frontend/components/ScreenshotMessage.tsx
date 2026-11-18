@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Annotation } from "@/lib/types";
-import { pencilStrokesFor, strokeFor, strokeToPath } from "@/lib/pencil";
 import { assetUrl, downloadUrl } from "@/services/api";
-import { Download, Eye, Mic, X } from "./icons";
-import { prefersReducedMotion } from "./motion";
+import { Check, Download, External, Eye, Mic, X } from "./icons";
 
 export interface ChatShot {
   reportId: string;
@@ -19,154 +19,52 @@ export interface ChatShot {
   annotations: Annotation[];
 }
 
-const DRAW_MS = 900; // per pencil stroke group (one annotation)
-
 /**
- * A chat message carrying the annotated screenshot. When it first appears, a coloured-pencil
- * stroke is traced over the captured frame (same geometry the backend bakes into the PNG),
- * then the baked image fades in under it. The live page is never touched — this is the copy.
+ * The agent's finished bug report, delivered into the conversation: the final annotated
+ * screenshot (the same PNG the report and dashboard use), the recognised instruction and each
+ * mark's comment. The capture stage has already played the marking; this is the result.
  */
-export default function ScreenshotMessage({
-  shot,
-  animate,
-}: {
-  shot: ChatShot;
-  animate: boolean;
-}) {
-  const [phase, setPhase] = useState<"loading" | "drawing" | "done">(
-    animate && !prefersReducedMotion() ? "loading" : "done",
-  );
-  const [baseReady, setBaseReady] = useState(false);
-  const [finalReady, setFinalReady] = useState(false);
+export default function ScreenshotMessage({ shot, animate }: { shot: ChatShot; animate: boolean }) {
   const [open, setOpen] = useState(false);
-
-  const groups = useMemo(
-    () =>
-      shot.annotations.map((a, i) => ({
-        color: a.color || "#EF4444",
-        paths: pencilStrokesFor(a, i + 1, shot.width, shot.height).map(
-          strokeToPath,
-        ),
-      })),
-    [shot],
-  );
-  const drawable = groups.filter((g) => g.paths.length);
-  const sw = strokeFor(shot.width, shot.height) * 1.25;
-
-  useEffect(() => {
-    if (phase === "loading" && baseReady)
-      setPhase(drawable.length ? "drawing" : "done");
-  }, [phase, baseReady, drawable.length]);
-  useEffect(() => {
-    if (phase !== "drawing" || !finalReady) return;
-    const t = setTimeout(
-      () => setPhase("done"),
-      drawable.length * DRAW_MS + 250,
-    );
-    return () => clearTimeout(t);
-  }, [phase, finalReady, drawable.length]);
-
+  const [loaded, setLoaded] = useState(false);
   const comments = shot.annotations.filter((a) => a.comment.trim());
 
   return (
-    <figure
-      className="shot-msg slide-in-left w-full max-w-[min(100%,26rem)] overflow-hidden rounded-2xl rounded-bl-md border border-line bg-surface"
+    <motion.figure
+      className="shot-msg w-full max-w-[min(100%,26rem)] overflow-hidden rounded-2xl rounded-bl-md border border-line bg-surface"
+      initial={animate ? { opacity: 0, y: 14, scale: 0.97 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 26 }}
       data-testid="chat-screenshot"
     >
+      <div className="flex items-center gap-2 border-b border-line px-3.5 py-2 text-[12.5px]">
+        <motion.span
+          className="grid h-5 w-5 place-items-center rounded-full bg-success-solid text-white"
+          initial={animate ? { scale: 0, rotate: -45 } : false}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ delay: 0.15, type: "spring", stiffness: 500, damping: 20 }}
+        >
+          <Check size={12} />
+        </motion.span>
+        <span className="font-semibold text-heading">Bug report ready</span>
+        <span className="min-w-0 truncate text-faint">· {shot.title}</span>
+      </div>
       <button
         type="button"
-        className="group relative block w-full cursor-zoom-in bg-subtle"
+        className={`group relative block w-full cursor-zoom-in bg-subtle ${loaded ? "" : "skeleton"}`}
         style={{ aspectRatio: `${shot.width} / ${shot.height}` }}
         onClick={() => setOpen(true)}
         aria-label="Preview annotated screenshot"
       >
-        {/* the captured frame, then the annotated copy over it */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={assetUrl(shot.originalUrl)}
-          alt=""
-          className="absolute inset-0 h-full w-full object-contain"
-          onLoad={() => setBaseReady(true)}
-          onError={() => setPhase("done")}
-        />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={assetUrl(shot.annotatedUrl)}
           alt={`Annotated screenshot: ${shot.title}`}
           className="absolute inset-0 h-full w-full object-contain transition-opacity duration-500"
-          style={{ opacity: phase === "done" ? 1 : 0 }}
-          onLoad={() => setFinalReady(true)}
-          onError={() => setFinalReady(true)}
+          style={{ opacity: loaded ? 1 : 0 }}
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
         />
-        {phase !== "done" ? (
-          <svg
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            viewBox={`0 0 ${shot.width} ${shot.height}`}
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden="true"
-          >
-            <defs>
-              <filter
-                id={`pencil-${shot.reportId}`}
-                x="-5%"
-                y="-5%"
-                width="110%"
-                height="110%"
-              >
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency="0.9"
-                  numOctaves="2"
-                  seed="3"
-                  result="n"
-                />
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="n"
-                  scale={sw * 0.6}
-                  result="d"
-                />
-                <feComposite
-                  in="d"
-                  in2="n"
-                  operator="arithmetic"
-                  k1="0"
-                  k2="1"
-                  k3="-0.25"
-                  k4="0"
-                />
-              </filter>
-            </defs>
-            {phase === "drawing"
-              ? drawable.map((g, gi) =>
-                  g.paths.map((d, pi) => (
-                    <path
-                      key={`${gi}-${pi}`}
-                      d={d}
-                      pathLength={1}
-                      className="pencil-draw"
-                      fill="none"
-                      stroke={g.color}
-                      strokeWidth={sw}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      filter={`url(#pencil-${shot.reportId})`}
-                      style={{
-                        animationDuration: `${DRAW_MS / g.paths.length}ms`,
-                        animationDelay: `${gi * DRAW_MS + (pi * DRAW_MS) / g.paths.length}ms`,
-                      }}
-                    />
-                  )),
-                )
-              : null}
-          </svg>
-        ) : null}
-        {phase === "loading" ? (
-          <span
-            className="snip-flash absolute inset-0 bg-white"
-            aria-hidden="true"
-          />
-        ) : null}
         <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <Eye size={12} /> Preview
         </span>
@@ -180,8 +78,8 @@ export default function ScreenshotMessage({
         ) : null}
         {comments.length ? (
           <ul className="space-y-1">
-            {comments.map((a, i) => (
-              <li key={i} className="flex items-start gap-2 text-fg">
+            {comments.map((a) => (
+              <li key={shot.annotations.indexOf(a)} className="flex items-start gap-2 text-fg">
                 <span
                   className="mt-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white"
                   style={{ background: a.color || "#EF4444" }}
@@ -189,34 +87,27 @@ export default function ScreenshotMessage({
                   {shot.annotations.indexOf(a) + 1}
                 </span>
                 <span className="min-w-0">
-                  {a.element_name ? (
-                    <span className="font-medium">{a.element_name}: </span>
-                  ) : null}
+                  {a.element_name ? <span className="font-medium">{a.element_name}: </span> : null}
                   {a.comment}
                 </span>
               </li>
             ))}
           </ul>
         ) : null}
-        <div className="flex gap-1.5 pt-1">
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={() => setOpen(true)}
-          >
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setOpen(true)}>
             <Eye size={14} /> Preview
           </button>
-          <a
-            className="btn-secondary btn-sm"
-            href={downloadUrl(shot.annotatedUrl)}
-            download
-          >
+          <a className="btn-secondary btn-sm" href={downloadUrl(shot.annotatedUrl)} download>
             <Download size={14} /> Download
           </a>
+          <Link className="btn-ghost btn-sm" href={`/reports/${shot.reportId}`}>
+            <External size={14} /> Open report
+          </Link>
         </div>
       </figcaption>
       {open ? <Lightbox shot={shot} onClose={() => setOpen(false)} /> : null}
-    </figure>
+    </motion.figure>
   );
 }
 

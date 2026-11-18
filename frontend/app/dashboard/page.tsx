@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import CaptureStage from "@/components/CaptureStage";
 import Diagnostics from "@/components/Diagnostics";
 import DraftPanel from "@/components/DraftPanel";
 import EmptyState from "@/components/EmptyState";
@@ -21,7 +22,7 @@ export default function DashboardPage() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.listReports({ status: "saved", limit: 5 });
+      const r = await api.listReports({ status: "all", limit: 5 });
       setRecent(r.items);
       setLoadError(false);
     } catch {
@@ -93,6 +94,7 @@ export default function DashboardPage() {
       </section>
 
       <Diagnostics />
+      <CaptureStage />
     </div>
   );
 }

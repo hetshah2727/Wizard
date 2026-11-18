@@ -70,6 +70,10 @@ save (REST PUT) ─────────────────────�
   - Line widths and font sizes scale with the screenshot resolution.
   - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` / `extension/pencil.js` mirror `backend/annotation/pencil.py` exactly.
   - The original image is never modified.
+- **Capture experience** (synchronised with the real pipeline: frame grabbed → AI inspecting → AI boxes arrive → report ready).
+  - **In the agent app:** a floating, non-blocking capture card (Framer Motion) freezes the captured frame with a shutter flash, glowing brackets and a scan beam. A grid and scanner run while the AI inspects. A coloured-pencil stylus then traces each AI-detected element at its real coordinates, a comment callout with your instruction springs in beside it, and the final baked screenshot is revealed and delivered to the chat.
+  - **On the shared tab (extension 1.6.0):** a frozen still of the tab, glowing selection, flash, brackets and scan beam, then the snip flies into the assistant while the AI inspects. When the AI's boxes arrive, a frozen copy of the screenshot covers the tab (click-through) and the stylus draws on it at the element's real position, the callout pops in, the final screenshot is revealed and flies into the chat. With the extension, the app's card doesn't repeat the stylus; without it (or if the tab isn't on screen) the stylus plays in the card/bubble instead. A web page can't draw over another site's tab, so this part needs the extension; nothing is ever drawn into the site itself.
+  - Loading, inspecting, marking, success and error states; `prefers-reduced-motion` skips the motion.
 - **Screenshot in the conversation.**
   - After each capture, the annotated screenshot appears in the chat (in the app and in the on-page panel) next to what you said and each annotation's comment.
   - The pencil stroke is traced over the captured frame first, then the baked copy fades in.

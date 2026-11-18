@@ -228,7 +228,8 @@ def to_summary(report: Report) -> ReportSummary:
     original_url, annotated_url = _urls(report.id, report.updated_at)
     return ReportSummary(
         id=report.id, title=report.title, status=report.status, command_intent=report.command_intent,
-        requested_change=report.requested_change, created_at=report.created_at,
+        requested_change=report.requested_change, transcription=report.transcription or "",
+        created_at=report.created_at,
         annotation_count=len(report.annotations), annotated_url=annotated_url, original_url=original_url,
     )
 

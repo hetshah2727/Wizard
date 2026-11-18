@@ -124,26 +124,49 @@
   /* annotated screenshot message */
   .msg.shot{max-width:100%;width:100%;padding:0;overflow:hidden;background:var(--bg);border:1px solid var(--line);
             border-bottom-left-radius:4px;align-self:flex-start;white-space:normal;box-shadow:0 2px 6px -2px rgba(0,0,0,.15)}
+  .hd{display:flex;align-items:center;gap:7px;padding:8px 11px;border-bottom:1px solid var(--line);font-size:12.5px;min-width:0}
+  .hd b{font-weight:600;white-space:nowrap}
+  .hd small{min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;background:var(--accent);
+      font-weight:700;font-size:11px;line-height:1;transition:background-color .3s}
+  .st i{width:6px;height:6px;border-radius:50%;background:#fff;animation:fade 1s ease-in-out infinite}
+  .hd[data-k="ok"] .st{background:var(--ok);animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+  .hd[data-k="err"] .st{background:var(--bad)}
   .frame{position:relative;width:100%;background:var(--soft);cursor:zoom-in;overflow:hidden}
-  .frame canvas,.frame svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .frame .ann{opacity:0;transition:opacity .5s ease}
+  .frame canvas,.frame svg,.frame .mk{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .frame .ann{opacity:0;transition:opacity .8s ease}
   .frame.done .ann{opacity:1}
-  .frame svg{pointer-events:none;transition:opacity .4s ease}
-  .frame.done svg{opacity:0}
   .frame .sk{position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
              animation:sk 1.2s linear infinite;transform:translateX(-100%)}
-  .frame .fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-  .frame .fl.go{animation:flash .42s ease-out}
-  .pd{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.92;
-      animation:draw var(--d,.9s) cubic-bezier(.45,.05,.4,1) var(--delay,0s) forwards}
+  .frame .grid,.frame .sbeam{display:none}
+  .frame.scanning .thumb{filter:brightness(.82) saturate(.85)}
+  .frame.scanning .grid{display:block;position:absolute;inset:0;opacity:.9;
+     background-image:linear-gradient(rgba(74,144,226,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(74,144,226,.16) 1px,transparent 1px);
+     background-size:14px 14px;-webkit-mask-image:radial-gradient(ellipse,#000 40%,transparent 85%);mask-image:radial-gradient(ellipse,#000 40%,transparent 85%)}
+  .frame.scanning .sbeam{display:block;position:absolute;left:0;right:0;height:30%;animation:scan 1.6s ease-in-out infinite alternate;
+     background:linear-gradient(to bottom,transparent,rgba(74,144,226,.18) 70%,rgba(160,210,255,.95) 97%,transparent)}
+  .frame.failed{outline:2px solid var(--bad);outline-offset:-2px}
+  .mk{transition:opacity .5s ease}
+  .mk.out{opacity:0}
+  .co{position:absolute;max-width:56%;display:flex;gap:4px;padding:3px 6px;border-radius:6px;transform:translateY(-50%) scale(.6);opacity:0;
+      background:rgba(11,26,42,.93);color:#fff;font-weight:500;font-size:9.5px;line-height:1.3;box-shadow:0 0 0 1px var(--c),0 6px 16px -6px var(--c);
+      transition:transform .4s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+  .co.in{transform:translateY(-50%) scale(1);opacity:1}
+  .co.r{transform-origin:left center}.co.l{transform-origin:right center}
+  .co::before{content:"";position:absolute;top:50%;width:6px;height:6px;background:rgba(11,26,42,.93);box-shadow:0 0 0 1px var(--c);
+      transform:translateY(-50%) rotate(45deg)}
+  .co.r::before{left:-3px}.co.l::before{right:-3px}
+  .co .n{flex:none;min-width:12px;height:12px;padding:0 3px;border-radius:6px;background:var(--c);font-weight:700;font-size:8.5px;line-height:12px;text-align:center;color:#fff}
+  .err{color:var(--bad);font-size:12px}
   .cap{padding:8px 11px 4px;font-size:12.5px;color:var(--fg)}
   .cap .said{display:flex;gap:6px;color:var(--muted);font-style:italic}
   .cap .said svg{flex:none;margin-top:3px}
   .cap .c{display:flex;gap:6px;margin-top:4px}
-  .cap .n{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:8px;color:#fff;font:700 10px/16px inherit;text-align:center}
+  .cap .n{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:8px;color:#fff;font-weight:700;font-size:10px;line-height:16px;text-align:center}
   .acts{display:flex;gap:6px;padding:6px 11px 10px}
+  .acts[hidden]{display:none}
   .btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--line);
-       background:var(--soft);color:var(--fg);font:500 12px/1 inherit;cursor:pointer;transition:background-color .15s}
+       background:var(--soft);color:var(--fg);font-weight:500;font-size:12px;line-height:1;cursor:pointer;transition:background-color .15s}
   .btn:hover{background:var(--line)}
   .btn:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   .empty{padding:18px 6px;text-align:center;color:var(--muted);font-size:12.5px}
@@ -170,9 +193,9 @@
   @keyframes wake{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
   @keyframes fade{0%,100%{opacity:.35}50%{opacity:1}}
   @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-  @keyframes draw{to{stroke-dashoffset:0}}
-  @keyframes flash{from{opacity:.85}to{opacity:0}}
   @keyframes sk{to{transform:translateX(100%)}}
+  @keyframes scan{from{top:-30%}to{top:100%}}
+  @keyframes pop{from{transform:scale(.3)}}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 <div class="wrap" id="wrap">
@@ -227,13 +250,56 @@
   .bar .mode{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#4a90e2}
   .bar small{color:rgba(255,255,255,.62);font-weight:400}
   .flash{position:absolute;inset:0;background:#fff;opacity:0}
+  .frz{position:absolute;inset:0;overflow:hidden;transform-origin:center}
+  .frz canvas{width:100%;height:100%;display:block}
+  .bar .rec{width:7px;height:7px;border-radius:50%;background:#ff4d4f;box-shadow:0 0 0 3px rgba(255,77,79,.25);animation:rec 1s ease-in-out infinite}
+  .sel{outline-color:#8cc4ff;box-shadow:0 0 0 200vmax rgba(10,18,28,.42),0 0 22px 2px rgba(74,144,226,.55)}
+  .sel.shot{outline:2px solid #fff;box-shadow:0 0 0 200vmax rgba(10,18,28,.18),0 0 26px 4px rgba(74,144,226,.6)}
+  .bk{position:absolute;width:26px;height:26px;border:0 solid #8cc4ff;opacity:0;filter:drop-shadow(0 0 6px rgba(74,144,226,.95));
+      transition:opacity .2s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+  .bk.tl{left:10px;top:10px;border-width:3px 0 0 3px;border-top-left-radius:8px;transform:translate(-14px,-14px)}
+  .bk.tr{right:10px;top:10px;border-width:3px 3px 0 0;border-top-right-radius:8px;transform:translate(14px,-14px)}
+  .bk.bl{left:10px;bottom:10px;border-width:0 0 3px 3px;border-bottom-left-radius:8px;transform:translate(-14px,14px)}
+  .bk.br{right:10px;bottom:10px;border-width:0 3px 3px 0;border-bottom-right-radius:8px;transform:translate(14px,14px)}
+  .sel.shot .bk{opacity:1;transform:none}
+  .sel.taken .bk,.sel.taken .dims{opacity:0}
+  .beam{position:absolute;left:0;right:0;top:-12%;height:12%;opacity:0;pointer-events:none;
+        background:linear-gradient(to bottom,transparent,rgba(74,144,226,.16) 70%,rgba(160,210,255,.95) 97%,transparent);
+        box-shadow:0 8px 20px -8px rgba(74,144,226,.9)}
+  @keyframes rec{50%{opacity:.35}}
+  /* ---- marking on the tab (over a frozen copy of the screenshot) ---- */
+  .tm{transform-origin:center;overflow:hidden;box-shadow:inset 0 0 0 3px rgba(74,144,226,.55),inset 0 0 60px rgba(74,144,226,.25)}
+  .tm canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .tm .fin{opacity:0;transition:opacity .8s ease}
+  .tm .fin.in{opacity:1}
+  .mkw{position:absolute;inset:0}
+  .mk{position:absolute;inset:0;transition:opacity .5s ease}
+  .mk svg{position:absolute;inset:0;width:100%;height:100%}
+  .mk.out{opacity:0}
+  .chip{position:absolute;left:50%;top:14px;display:flex;align-items:center;gap:8px;padding:7px 14px 7px 9px;border-radius:999px;
+        background:rgba(18,24,32,.92);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px -8px rgba(0,0,0,.6);
+        transform:translateX(-50%);white-space:nowrap}
+  .chip small{color:rgba(255,255,255,.62);font-weight:400}
+  .chip .dot{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#4a90e2;color:#fff;
+             box-shadow:0 0 0 4px rgba(74,144,226,.25);animation:rec 1s ease-in-out infinite}
+  .chip.ok .dot{background:#27ae60;box-shadow:0 0 0 4px rgba(39,174,96,.25);animation:none}
+  .co{position:absolute;max-width:34%;display:flex;gap:7px;padding:7px 11px;border-radius:10px;transform:translateY(-50%) scale(.6);opacity:0;
+      background:rgba(11,26,42,.94);color:#fff;font-weight:500;font-size:13.5px;line-height:1.35;
+      box-shadow:0 0 0 1.5px var(--c),0 12px 28px -8px var(--c);transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+  .co.in{transform:translateY(-50%) scale(1);opacity:1}
+  .co.r{transform-origin:left center}.co.l{transform-origin:right center}
+  .co::before{content:"";position:absolute;top:50%;width:10px;height:10px;background:rgba(11,26,42,.94);box-shadow:0 0 0 1.5px var(--c);
+      transform:translateY(-50%) rotate(45deg)}
+  .co.r::before{left:-5px}.co.l::before{right:-5px}
+  .co .n{flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--c);font-weight:700;font-size:12px;
+         line-height:20px;text-align:center;color:#fff}
   /* ---- preview ---- */
   .lb{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(6,12,20,.9);
       pointer-events:auto;animation:fade .2s ease}
   .lb .top{display:flex;align-items:center;gap:8px}
   .lb .ttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
   .lb button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:8px;cursor:pointer;
-             background:rgba(255,255,255,.12);color:#fff;font:500 12.5px/1 inherit}
+             background:rgba(255,255,255,.12);color:#fff;font-weight:500;font-size:12.5px;line-height:1}
   .lb button:hover{background:rgba(255,255,255,.2)}
   .lb button.pri{background:#1557a6}
   .lb button.pri:hover{background:#0a3d62}
@@ -253,6 +319,48 @@
   const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- capture animation
+  // Timeline shared with the agent app (frontend/lib/capturePlan.ts) so both feel the same.
+  const LEAD_MS = 350, STROKE_MS = 1500, CALLOUT_MS = 650, REVEAL_MS = 900;
+  const ICON_CAM = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>';
+  const ICON_OK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  function b64Bitmap(r) {
+    const bin = atob(r.b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: r.mime });
+    // decoded off the DOM (canvas), so the page's img-src CSP never applies
+    return createImageBitmap(blob).then((bitmap) => ({ blob, bitmap }));
+  }
+
+  /** A still of the tab as it looks right now (our own UI hidden), for the freeze effect. */
+  function freezeFrame() {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; render(); resolve(v); } };
+      host.style.display = "none";
+      stageHost.style.display = "none";
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        try {
+          chrome.runtime.sendMessage({ type: "vva.freeze" }, (r) => {
+            if (chrome.runtime.lastError || !r || !r.ok) return finish(null);
+            b64Bitmap(r).then((x) => finish(x.bitmap), () => finish(null));
+          });
+        } catch { finish(null); }
+      }));
+      setTimeout(() => finish(null), 900); // never hold the animation hostage
+    });
+  }
+
+  function viewportCanvas(bitmap) {
+    const c = document.createElement("canvas");
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    c.width = Math.round(innerWidth * dpr);
+    c.height = Math.round(innerHeight * dpr);
+    c.getContext("2d").drawImage(bitmap, 0, 0, c.width, c.height);
+    return c;
+  }
+
   let snip = null; // { el, timers[] }
   function abortSnip() {
     if (!snip) return;
@@ -260,23 +368,30 @@
     snip.el.remove();
     snip = null;
   }
-  function playSnip(w, h) {
+  async function playSnip(w, h) {
     // only on the tab people are looking at (the shared one), and only after the frame was grabbed
     if (document.visibilityState !== "visible" || !running || !sharing) return;
     abortSnip();
-    const el = document.createElement("div");
+    const token = {};
+    snip = { el: document.createElement("div"), timers: [], token };
+    const frozen = reduceMotion() ? null : await freezeFrame();
+    if (!snip || snip.token !== token) return; // a new frame grab cancelled us
+    if (frozen && pendingShot) pendingShot.setThumb(frozen);
+    const el = snip.el;
     el.className = "layer";
     el.innerHTML = `
-      <div class="bar"><span class="mode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span>Snip <small>· shared tab</small></div>
-      <div class="sel"><span class="dims"></span><svg class="cross" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 0v22M0 11h22" stroke="#fff" stroke-width="1.5"/></svg></div>
+      <div class="frz"></div>
+      <div class="bar"><span class="mode">${ICON_CAM}</span><span class="rec"></span>Capturing <small>· shared tab · ${w || innerWidth}×${h || innerHeight}</small></div>
+      <div class="sel"><span class="dims"></span><svg class="cross" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 0v22M0 11h22" stroke="#fff" stroke-width="1.5"/></svg>
+        <i class="bk tl"></i><i class="bk tr"></i><i class="bk bl"></i><i class="bk br"></i><div class="beam"></div></div>
       <div class="flash"></div>`;
     stage.appendChild(el);
-    const timers = [];
-    snip = { el, timers };
+    const timers = snip.timers;
     const sel = el.querySelector(".sel"), bar = el.querySelector(".bar"), flash = el.querySelector(".flash");
-    const dims = el.querySelector(".dims");
+    const dims = el.querySelector(".dims"), frz = el.querySelector(".frz"), beam = el.querySelector(".beam");
     const W = innerWidth, H = innerHeight;
     const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+    if (frozen) frz.appendChild(viewportCanvas(frozen));
 
     if (reduceMotion()) {
       Object.assign(sel.style, { left: "0px", top: "0px", width: W + "px", height: H + "px" });
@@ -284,60 +399,60 @@
       later(500, abortSnip);
       return;
     }
-    // 1. dim + toolbar, 2. rubber-band selection drags out to the full tab with live pixel size,
-    // 3. shutter flash, 4. the snip shrinks into the assistant button.
+    // 1. the tab freezes (a still, over the page), camera indicator drops in
+    frz.animate([{ filter: "brightness(1.18) saturate(1.25)", transform: "scale(1.012)" }, { filter: "none", transform: "none" }],
+                { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
     bar.animate([{ transform: "translate(-50%,-140%)", opacity: 0 }, { transform: "translate(-50%,0)", opacity: 1 }],
-                { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+                { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    // 2. glowing selection drags out to the whole tab with a live pixel size
     const x0 = W * 0.3, y0 = H * 0.28;
     sel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: "both" });
     const drag = sel.animate(
       [{ left: x0 + "px", top: y0 + "px", width: "0px", height: "0px" },
        { left: x0 * 0.35 + "px", top: y0 * 0.4 + "px", width: W * 0.5 + "px", height: H * 0.45 + "px", offset: 0.45 },
        { left: "0px", top: "0px", width: W + "px", height: H + "px" }],
-      { duration: 620, delay: 200, easing: "cubic-bezier(.3,.1,.25,1)", fill: "both" });
+      { duration: 600, delay: 150, easing: "cubic-bezier(.3,.1,.25,1)", fill: "both" });
     let captured = false;
     const tick = () => {
       if (!snip || snip.el !== el || captured) return;
       const r = sel.getBoundingClientRect();
-      const sx = (w || W) / W, sy = (h || H) / H;
-      dims.textContent = `${Math.round(r.width * sx)} × ${Math.round(r.height * sy)}`;
+      dims.textContent = `${Math.round(r.width * ((w || W) / W))} × ${Math.round(r.height * ((h || H) / H))}`;
       if (drag.playState !== "finished") requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    later(860, () => {
+    // 3. shutter: flash, corner brackets snap in with a glow, a scan beam sweeps the capture
+    later(780, () => {
       captured = true;
-      flash.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 280, easing: "ease-out" });
+      flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 320, easing: "ease-out" });
+      sel.classList.add("shot");
       sel.querySelector(".cross").style.display = "none";
       dims.textContent = `${w || W} × ${h || H}`;
+      beam.animate([{ top: "-12%", opacity: 1 }, { top: "100%", opacity: 1 }], { duration: 800, easing: "cubic-bezier(.45,.05,.4,1)", fill: "both" });
     });
-    later(1000, () => {
+    // 4. the frozen snip shrinks and flies into the assistant, where inspection continues
+    later(1560, () => {
       bar.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%,-140%)" }], { duration: 220, fill: "forwards" });
       sel.classList.add("taken");
-      // fly to the docked assistant (right edge, vertically centred)
-      const tx = W - 44 - W / 2, ty = 0;
-      sel.animate(
-        [{ transform: "none", opacity: 1 },
-         { transform: "translate(0,0) scale(.86)", opacity: 1, offset: 0.25 },
-         { transform: `translate(${tx}px,${ty}px) scale(.05)`, opacity: 0.2 }],
-        { duration: 620, easing: "cubic-bezier(.6,0,.3,1)", fill: "forwards" });
+      const tx = W - 44 - W / 2;
+      const fly = [{ transform: "none", opacity: 1, borderRadius: "0px" },
+                   { transform: "scale(.86)", opacity: 1, borderRadius: "14px", offset: 0.28 },
+                   { transform: `translate(${tx}px,0) scale(.05)`, opacity: 0.15, borderRadius: "40px" }];
+      const opt = { duration: 640, easing: "cubic-bezier(.6,0,.3,1)", fill: "forwards" };
+      sel.animate(fly, opt);
+      frz.animate(fly, opt);
     });
-    later(1600, () => {
+    later(2240, () => {
       abortSnip();
       if (host.style.display !== "none") wakeAnimation(); // the button "receives" the snip
     });
   }
 
-  // ---------------------------------------------------------------- annotated screenshot in the chat
+  // ---------------------------------------------------------------- the report bubble in the chat
   function getImage(path) {
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage({ type: "vva.image", path }, (r) => {
         if (chrome.runtime.lastError || !r || !r.ok) return reject(new Error((r && r.error) || "image unavailable"));
-        const bin = atob(r.b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const blob = new Blob([bytes], { type: r.mime });
-        // decoded off the DOM (canvas), so the page's img-src CSP never applies
-        createImageBitmap(blob).then((bitmap) => resolve({ blob, bitmap }), reject);
+        b64Bitmap(r).then(resolve, reject);
       });
     });
   }
@@ -359,22 +474,82 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
-  function addShotMsg(m) {
-    const W = m.width || 1280, H = m.height || 800;
-    const marks = Array.isArray(m.marks) ? m.marks : [];
+  let pendingShot = null; // bubble created at capture time, finished when the draft arrives
+  let lastCmd = null;
+
+  /** A bubble that follows the run: capturing → inspecting → marking → ready (or error). */
+  function createShotBubble(W, H) {
     empty.style.display = "none";
     removeTyping();
     const el = document.createElement("div");
     el.className = "msg shot";
-    const frame = document.createElement("div");
-    frame.className = "frame";
+    el.innerHTML = `<div class="hd"><span class="st"><i></i></span><b class="lbl"></b><small class="sub"></small></div>
+      <div class="frame scanning"><div class="sk"></div><div class="grid"></div><div class="sbeam"></div></div>
+      <div class="cap"></div><div class="acts" hidden></div>`;
+    const frame = el.querySelector(".frame"), hd = el.querySelector(".hd");
     frame.style.aspectRatio = `${W} / ${H}`;
-    frame.innerHTML = '<div class="sk"></div>';
-    frame.setAttribute("role", "button");
-    frame.tabIndex = 0;
-    frame.setAttribute("aria-label", "Preview annotated screenshot");
-    const cap = document.createElement("div");
-    cap.className = "cap";
+    msgs.appendChild(el);
+    while (msgs.children.length > 40) msgs.removeChild(msgs.children[1]);
+    msgs.scrollTop = msgs.scrollHeight;
+    const api = {
+      el, frame, W, H, timers: [],
+      setStatus(kind, label, sub) {
+        hd.dataset.k = kind;
+        hd.querySelector(".lbl").textContent = label;
+        hd.querySelector(".sub").textContent = sub || "";
+        hd.querySelector(".st").innerHTML = kind === "ok" ? ICON_OK : kind === "err" ? "!" : "<i></i>";
+      },
+      setThumb(bitmap) {
+        if (frame.querySelector("canvas.thumb") || !frame.classList.contains("scanning")) return;
+        const c = bitmapCanvas(bitmap, 720);
+        c.className = "thumb";
+        frame.querySelector(".sk")?.remove();
+        frame.prepend(c);
+      },
+      fail(text) {
+        api.timers.forEach(clearTimeout);
+        frame.classList.remove("scanning");
+        frame.classList.add("failed");
+        api.setStatus("err", "Couldn’t finish the report", "");
+        const p = document.createElement("p");
+        p.className = "err";
+        p.textContent = text;
+        el.querySelector(".cap").replaceChildren(p);
+      },
+    };
+    return api;
+  }
+
+  function onCaptured(m) {
+    const W = m.width || innerWidth, H = m.height || innerHeight;
+    pendingShot?.timers.forEach(clearTimeout);
+    pendingShot = createShotBubble(W, H);
+    const b = pendingShot;
+    b.setStatus("busy", "Captured", `${W}×${H}`);
+    b.timers.push(setTimeout(() => {
+      if (pendingShot !== b) return;
+      const t = lastCmd && lastCmd.target;
+      b.setStatus("busy", "Inspecting the screenshot", t ? `finding “${t}”` : "");
+    }, 1500));
+    openPanel();
+  }
+
+  function addShotMsg(m) {
+    const W = m.width || 1280, H = m.height || 800;
+    const all = Array.isArray(m.marks) ? m.marks : [];
+    const marks = m.appended ? all.slice(-1) : all; // follow-up on the same screenshot: only the new mark
+    const firstIndex = all.length - marks.length + 1;
+    const b = pendingShot && !m.appended ? pendingShot : createShotBubble(W, H);
+    pendingShot = null;
+    b.timers.forEach(clearTimeout);
+    const { el, frame } = b;
+    const instruction = (lastCmd && (lastCmd.comment || lastCmd.requested_change)) || m.transcription || "";
+    b.setStatus("busy", "Marking the bug", marks.length ? "" : "no element found");
+    openPanel();
+
+    // caption: what you said + each mark's comment
+    const cap = el.querySelector(".cap");
+    cap.replaceChildren();
     if (m.transcription) {
       const said = document.createElement("p");
       said.className = "said";
@@ -389,24 +564,22 @@
       const n = document.createElement("span");
       n.className = "n";
       n.style.background = a.color || "#EF4444";
-      n.textContent = String(i + 1);
+      n.textContent = String(firstIndex + i);
       const t = document.createElement("span");
       t.textContent = (a.element_name ? a.element_name + ": " : "") + a.comment;
       row.append(n, t);
       cap.appendChild(row);
     });
-    const acts = document.createElement("div");
-    acts.className = "acts";
+    const acts = el.querySelector(".acts");
     acts.innerHTML = `<button class="btn" data-a="pv">${ICON_EYE}Preview</button><button class="btn" data-a="dl">${ICON_DL}Download</button>`;
-    el.append(frame, cap, acts);
-    msgs.appendChild(el);
-    while (msgs.children.length > 40) msgs.removeChild(msgs.children[1]);
-    msgs.scrollTop = msgs.scrollHeight;
 
     const short = String(m.report_id || "report").slice(0, 8);
     const imgs = Promise.all([getImage(m.original_url), getImage(m.annotated_url)]);
-    imgs.catch(() => { frame.innerHTML = ""; frame.style.display = "none"; });
+    imgs.catch(() => b.fail("The screenshot couldn’t be loaded from Jarvis."));
     const preview = () => imgs.then(([orig, ann]) => openLightbox(m.title || "Annotated screenshot", orig, ann, short)).catch(() => {});
+    frame.setAttribute("role", "button");
+    frame.tabIndex = 0;
+    frame.setAttribute("aria-label", "Preview annotated screenshot");
     frame.addEventListener("click", preview);
     frame.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); preview(); } });
     acts.querySelector('[data-a="pv"]').addEventListener("click", preview);
@@ -417,42 +590,194 @@
       const base = bitmapCanvas(orig.bitmap, 720);
       const top = bitmapCanvas(ann.bitmap, 720);
       top.className = "ann";
-      const fl = document.createElement("div");
-      fl.className = "fl";
-      frame.replaceChildren(base, top, fl);
-      void fl.offsetWidth;
-      fl.classList.add("go"); // shutter
-      const P = globalThis.vvaPencil;
-      const groups = P
-        ? marks.map((a, i) => ({ color: a.color || "#EF4444", strokes: P.pencilStrokesFor(a, i + 1, W, H) }))
-            .filter((g) => g.strokes.length)
-        : [];
-      if (!groups.length || reduceMotion()) { frame.classList.add("done"); return; }
-      // trace the coloured-pencil stroke over the captured frame, then reveal the baked copy
-      const svg = document.createElementNS(SVG_NS, "svg");
-      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      svg.setAttribute("aria-hidden", "true");
-      const sw = P.strokeFor(W, H) * 1.25;
-      svg.innerHTML = `<defs><filter id="pc" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${sw * 0.6}" result="d"/><feComposite in="d" in2="n" operator="arithmetic" k1="0" k2="1" k3="-0.25" k4="0"/></filter></defs>`;
-      const PER = 900;
-      groups.forEach(({ color, strokes }, gi) => {
-        strokes.forEach((stroke, pi) => {
-          const path = document.createElementNS(SVG_NS, "path");
-          path.setAttribute("d", P.strokeToPath(stroke));
-          path.setAttribute("pathLength", "1");
-          path.setAttribute("class", "pd");
-          path.setAttribute("stroke", color);
-          path.setAttribute("stroke-width", String(sw));
-          path.setAttribute("filter", "url(#pc)");
-          path.style.setProperty("--d", `${PER / strokes.length}ms`);
-          path.style.setProperty("--delay", `${300 + gi * PER + (pi * PER) / strokes.length}ms`);
-          svg.appendChild(path);
-        });
-      });
-      frame.appendChild(svg);
-      setTimeout(() => frame.classList.add("done"), 300 + groups.length * PER + 250);
+      frame.classList.remove("scanning");
+      frame.replaceChildren(base, top);
+      const finish = () => {
+        frame.classList.add("done");
+        b.setStatus("ok", "Bug report ready", m.title || "");
+        acts.hidden = false;
+        msgs.scrollTop = msgs.scrollHeight;
+      };
+      // the pencil draws on the shared tab itself (over a frozen copy of the screenshot);
+      // the bubble only shows it in miniature if this tab isn't the one being looked at
+      if (playTabMarking(orig, ann, marks, firstIndex, instruction, finish)) {
+        b.setStatus("busy", "Marking the bug", "on the shared tab");
+      } else {
+        playMarking({ container: frame, W, H, marks, firstIndex, instruction, timers: b.timers, big: false, onDone: finish });
+      }
     });
+  }
+
+  // ---------------------------------------------------------------- marking on the shared tab
+  let tabMark = null; // { el, timers[] }
+  function abortTabMark() {
+    if (!tabMark) return;
+    tabMark.timers.forEach(clearTimeout);
+    tabMark.el.remove();
+    const done = tabMark.onDone;
+    tabMark = null;
+    done(); // the report is still ready; just skip the show
+  }
+
+  /**
+   * Full-tab marking: a frozen copy of the captured screenshot covers the tab (click-through),
+   * so the stylus lands exactly on the real element's position — then the baked screenshot is
+   * revealed and the snip flies into the assistant. The site itself is never drawn on.
+   */
+  function playTabMarking(orig, ann, marks, firstIndex, instruction, onDone) {
+    if (document.visibilityState !== "visible" || !running || !sharing || reduceMotion()) return false;
+    if (!marks.length) return false;
+    const W = orig.bitmap.width, H = orig.bitmap.height;
+    // only when the screenshot is this viewport (same aspect), so marks line up with the page
+    if (Math.abs(W / H - innerWidth / innerHeight) > 0.04) return false;
+    abortSnip();
+    if (tabMark) abortTabMark();
+    const el = document.createElement("div");
+    el.className = "layer tm";
+    const base = viewportCanvas(orig.bitmap);
+    const fin = viewportCanvas(ann.bitmap);
+    fin.className = "fin";
+    const marksLayer = document.createElement("div");
+    marksLayer.className = "mkw";
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = '<span class="dot"></span><b>Marking the bug</b><small>on the captured screenshot</small>';
+    el.append(base, fin, marksLayer, chip);
+    stage.appendChild(el);
+    const timers = [];
+    tabMark = { el, timers, onDone };
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: "both" });
+    chip.animate([{ transform: "translate(-50%,-140%)", opacity: 0 }, { transform: "translate(-50%,0)", opacity: 1 }],
+                 { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    playMarking({
+      container: marksLayer, W, H, marks, firstIndex, instruction, timers, big: true,
+      onDone: () => {
+        // reveal the final, baked screenshot, hold a beat, then hand it to the assistant
+        fin.classList.add("in");
+        chip.classList.add("ok");
+        chip.innerHTML = `<span class="dot">${ICON_OK}</span><b>Bug report ready</b><small>sent to the chat</small>`;
+        timers.push(setTimeout(() => {
+          const tx = innerWidth - 44 - innerWidth / 2;
+          chip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" });
+          el.animate([{ transform: "none", opacity: 1, borderRadius: "0px" },
+                      { transform: "scale(.86)", opacity: 1, borderRadius: "14px", offset: 0.28 },
+                      { transform: `translate(${tx}px,0) scale(.05)`, opacity: 0.15, borderRadius: "40px" }],
+                     { duration: 640, easing: "cubic-bezier(.6,0,.3,1)", fill: "forwards" });
+        }, REVEAL_MS + 700));
+        timers.push(setTimeout(() => {
+          if (!tabMark || tabMark.el !== el) return;
+          el.remove();
+          tabMark = null;
+          onDone();
+          if (host.style.display !== "none") wakeAnimation();
+        }, REVEAL_MS + 700 + 660));
+      },
+    });
+    return true;
+  }
+
+  /** Stylus traces each AI-detected element on the captured copy, its comment pops in, then reveal. */
+  function playMarking({ container, W, H, marks, firstIndex, instruction, timers, big, onDone }) {
+    const P = globalThis.vvaPencil;
+    if (!P || reduceMotion()) { setTimeout(onDone, 150); return; }
+    const sw = P.strokeFor(W, H) * 1.25;
+    const L = Math.max(W, H) / (big ? 15 : 11); // stylus length in image pixels
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    // full tab: the screenshot is stretched exactly over the viewport, so the marks must be too
+    svg.setAttribute("preserveAspectRatio", big ? "none" : "xMidYMid meet");
+    svg.setAttribute("aria-hidden", "true");
+    const w = L * 0.13;
+    svg.innerHTML = `<defs><filter id="pc" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${sw * 0.6}" result="d"/><feComposite in="d" in2="n" operator="arithmetic" k1="0" k2="1" k3="-0.25" k4="0"/></filter>
+      <filter id="psh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="${L * 0.05}" dy="${L * 0.08}" stdDeviation="${L * 0.05}" flood-opacity=".35"/></filter></defs>`;
+    const overlay = document.createElement("div");
+    overlay.className = "mk";
+    overlay.appendChild(svg);
+    container.appendChild(overlay);
+
+    // the stylus: a coloured pencil, tip at its origin
+    const stylus = document.createElementNS(SVG_NS, "g");
+    stylus.setAttribute("filter", "url(#psh)");
+    stylus.style.opacity = "0";
+    stylus.style.transition = "opacity .18s";
+    const pencil = (color) => `<polygon points="0,0 ${L * .07},${-w * .16} ${L * .07},${w * .16}" fill="${color}"/>
+      <polygon points="${L * .07},${-w * .16} ${L * .22},${-w / 2} ${L * .22},${w / 2} ${L * .07},${w * .16}" fill="#e8c9a0"/>
+      <rect x="${L * .22}" y="${-w / 2}" width="${L * .64}" height="${w}" fill="${color}"/>
+      <rect x="${L * .22}" y="${-w / 2}" width="${L * .64}" height="${w * .3}" fill="#fff" opacity=".28"/>
+      <rect x="${L * .86}" y="${-w / 2}" width="${L * .06}" height="${w}" fill="#c9ccd1"/>
+      <rect x="${L * .92}" y="${-w / 2}" width="${L * .08}" height="${w}" rx="${w * .25}" fill="#f3a9b8"/>`;
+
+    let t = LEAD_MS;
+    marks.forEach((a, i) => {
+      const color = /^#[0-9a-f]{3,8}$/i.test(a.color || "") ? a.color : "#EF4444";
+      const strokes = P.pencilStrokesFor(a, firstIndex + i, W, H);
+      const paths = strokes.map((s) => {
+        const p = document.createElementNS(SVG_NS, "path");
+        p.setAttribute("d", P.strokeToPath(s));
+        p.setAttribute("pathLength", "1");
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", color);
+        p.setAttribute("stroke-width", String(sw));
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-linejoin", "round");
+        p.setAttribute("stroke-dasharray", "1");
+        p.setAttribute("filter", "url(#pc)");
+        p.style.strokeDashoffset = "1";
+        p.style.opacity = ".93";
+        svg.appendChild(p);
+        return p;
+      });
+      const drawMs = paths.length ? STROKE_MS : 0;
+      const per = drawMs / Math.max(1, paths.length);
+      paths.forEach((p, pi) => {
+        timers.push(setTimeout(() => {
+          stylus.innerHTML = pencil(color);
+          stylus.style.opacity = "1";
+          const len = p.getTotalLength();
+          const t0 = performance.now();
+          const step = (now) => {
+            const k = Math.min(1, (now - t0) / per);
+            const v = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // ease in-out
+            p.style.strokeDashoffset = String(1 - v);
+            const pt = p.getPointAtLength(v * len);
+            const lift = (1 - Math.sin(Math.PI * v)) * sw * 0.8;
+            stylus.setAttribute("transform", `translate(${pt.x} ${pt.y - lift}) rotate(${-52 + Math.sin(v * 9) * 3})`);
+            if (k < 1 && container.isConnected) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }, t + pi * per));
+      });
+      if (paths.length) timers.push(setTimeout(() => { stylus.style.opacity = "0"; }, t + drawMs + 60));
+      // the comment callout, pointing back at the mark
+      const text = (a.comment && String(a.comment).trim()) || instruction;
+      if (text) {
+        const co = document.createElement("div");
+        const grow = a.annotation_type === "circle" ? (a.x2 - a.x1) * 0.18 : 0;
+        const right = a.x2 / W < 0.58;
+        const cy = Math.min(88, Math.max(12, ((a.y1 + a.y2) / 2 / H) * 100));
+        co.className = "co " + (right ? "r" : "l") + (big ? " big" : "");
+        co.style.top = cy + "%";
+        const gap = big ? 16 : 7;
+        if (right) co.style.left = `calc(${((a.x2 + grow) / W) * 100}% + ${gap}px)`;
+        else co.style.right = `calc(${((W - a.x1 + grow) / W) * 100}% + ${gap}px)`;
+        co.style.setProperty("--c", color);
+        const n = document.createElement("span");
+        n.className = "n";
+        n.textContent = String(firstIndex + i);
+        const tx = document.createElement("span");
+        tx.textContent = text;
+        co.append(n, tx);
+        overlay.appendChild(co);
+        timers.push(setTimeout(() => co.classList.add("in"), t + drawMs));
+      }
+      t += drawMs + CALLOUT_MS;
+    });
+    svg.appendChild(stylus);
+    timers.push(setTimeout(() => {
+      overlay.classList.add("out");
+      onDone();
+    }, t + 250));
+    timers.push(setTimeout(() => overlay.remove(), t + 250 + REVEAL_MS));
   }
 
   let lightbox = null;
@@ -518,7 +843,7 @@
     // the overlay layer (capture animation, preview) must never be in a captured frame either
     const stageVisible = now >= hiddenUntil;
     stageHost.style.display = stageVisible ? "block" : "none";
-    if (!stageVisible) abortSnip();
+    if (!stageVisible) { abortSnip(); abortTabMark(); }
   }
   function hideForCapture(ms) { // keep the assistant out of screenshots
     hiddenUntil = Date.now() + ms;
@@ -635,7 +960,11 @@
         speaking(m.text);
         openPanel();
         break;
+      case "command.parsed":
+        lastCmd = m;
+        break;
       case "screenshot.captured":
+        onCaptured(m);
         playSnip(m.width, m.height);
         break;
       case "draft.ready":
@@ -646,6 +975,7 @@
         break;
       case "error":
         removeTyping();
+        if (pendingShot) { pendingShot.fail(m.message || "Something went wrong."); pendingShot = null; }
         break;
     }
     render();

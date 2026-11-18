@@ -93,7 +93,7 @@ function scheduleReconnect() {
   reconnectTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** Math.min(retry++, 4)));
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return false;
   if (msg.type === "vva.hello") {
     connect();
@@ -114,6 +114,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       else connect();
       sendResponse({ ok: true, base });
     });
+    return true; // async response
+  } else if (msg.type === "vva.freeze") {
+    // A still of the visible tab, shown frozen under the capture animation. Display only:
+    // it stays in the page's overlay and is never uploaded (the report uses the shared frame).
+    const winId = sender.tab && sender.tab.windowId;
+    if (winId === undefined) { sendResponse({ ok: false }); return false; }
+    chrome.tabs.captureVisibleTab(winId, { format: "jpeg", quality: 72 })
+      .then((url) => sendResponse({ ok: true, mime: "image/jpeg", b64: url.slice(url.indexOf(",") + 1) }))
+      .catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }));
     return true; // async response
   } else if (msg.type === "vva.image") {
     // Report images for the on-page chat. Fetched here (not in the page) so the page's CSP

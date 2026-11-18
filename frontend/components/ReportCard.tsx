@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReportSummary } from "@/lib/types";
 import { assetUrl } from "@/services/api";
-import { ChevronRight } from "./icons";
+import { ChevronRight, Mic } from "./icons";
 import ReportImage from "./ReportImage";
 
 export function formatDate(iso: string): string {
@@ -18,10 +18,12 @@ export function relativeDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-/** One report as a scannable list row: thumbnail, title, requested change, when, status. */
+/** One report as a scannable list row: thumbnail, title, voice instruction, when, status. */
 export default function ReportRow({ report, index = 0 }: { report: ReportSummary; index?: number }) {
+  const fresh = Date.now() - new Date(report.created_at).getTime() < 30_000;
+  const said = report.transcription?.trim();
   return (
-    <li style={{ "--i": index } as React.CSSProperties}>
+    <li style={{ "--i": index } as React.CSSProperties} className={fresh ? "row-new" : undefined}>
       <Link
         href={`/reports/${report.id}`}
         className="row-interactive group relative flex items-center gap-4 px-4 py-3 transition-colors duration-200 hover:bg-subtle active:bg-secondary sm:px-5"
@@ -40,9 +42,22 @@ export default function ReportRow({ report, index = 0 }: { report: ReportSummary
             <p className="truncate text-sm font-medium text-fg transition-colors group-hover:text-primary">{report.title}</p>
             {report.status === "draft" ? (
               <span className="shrink-0 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
-            ) : null}
+            ) : (
+              <span className="shrink-0 rounded-full bg-success-soft px-2 py-px text-[11px] font-medium text-success">Saved</span>
+            )}
+            {fresh ? <span className="shrink-0 rounded-full bg-accent-soft px-2 py-px text-[11px] font-semibold text-primary">New</span> : null}
           </div>
-          <p className="truncate text-[13px] text-muted">{report.requested_change || "No change described"}</p>
+          {said ? (
+            <p className="flex min-w-0 items-center gap-1 text-[13px] text-muted">
+              <Mic size={12} className="shrink-0 text-faint" />
+              <span className="truncate italic">“{said}”</span>
+            </p>
+          ) : (
+            <p className="truncate text-[13px] text-muted">{report.requested_change || "No change described"}</p>
+          )}
+          <p className="text-[11.5px] text-faint sm:hidden" title={formatDate(report.created_at)}>
+            {relativeDate(report.created_at)}
+          </p>
         </div>
         <div className="hidden shrink-0 text-right text-xs text-faint sm:block">
           <p title={formatDate(report.created_at)}>{relativeDate(report.created_at)}</p>

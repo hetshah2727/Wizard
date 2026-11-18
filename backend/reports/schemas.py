@@ -73,6 +73,7 @@ class ReportSummary(BaseModel):
     status: str
     command_intent: str
     requested_change: str
+    transcription: str = ""
     created_at: datetime
     annotation_count: int
     annotated_url: str

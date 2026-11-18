@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Voice-to-Visual Agent Overlay",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Shows the Voice-to-Visual AI assistant on the page you are presenting, with live voice conversation status and annotated screenshots. Read-only: it never captures audio or modifies page content.",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
