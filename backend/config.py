@@ -86,10 +86,17 @@ class Settings(BaseSettings):
     #                   VAD speech segments (works for "Hey Visual" with no training)
     wake_word_engines: str = "openwakeword,transcript"
     wake_phrase: str = "hey visual"
-    wake_phrase_aliases: str = "hey vishal,hey visuals,hi visual,hey bisual,a visual,hey wizual"
+    # "hey jarvis" too: it is the neural model's phrase, so the transcript engine backs it up when
+    # the model's score is borderline (quiet voice, distance, accent)
+    wake_phrase_aliases: str = ("hey vishal,hey visuals,hi visual,hey bisual,a visual,hey wizual,"
+                                "hey jarvis,hi jarvis,hey jarvis's,a jarvis,hey jervis,ok jarvis")
     wake_word_models: str = "hey_jarvis"  # names of pretrained models or paths to .onnx/.tflite
-    wake_word_threshold: float = 0.5
+    wake_word_threshold: float = 0.4  # openWakeWord score; lower = catches softer voices, more false wakes
     wake_transcript_min_ratio: float = 0.78
+
+    # Boost quiet microphone input (max gain, 1 = off) before wake-word/VAD/recording so a soft
+    # "hey jarvis" still triggers. Only boosts; loud speech is unchanged.
+    input_max_gain: float = 4.0
 
     # ------------------------------------------------------------------- VAD
     vad_threshold: float = 0.5

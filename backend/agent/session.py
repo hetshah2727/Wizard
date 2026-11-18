@@ -19,6 +19,7 @@ import numpy as np
 
 from agent.runtime import registry
 from audio.groq_client import groq_stt_enabled, groq_transcriber, synthesize
+from audio.agc import QuietBoost
 from audio.transcription import TranscriptionError, transcriber, wake_transcriber
 from audio.vad import SAMPLE_RATE, SpeechSegmenter
 from audio.wake_word import OpenWakeWordDetector, match_wake_phrase
@@ -78,6 +79,7 @@ class AgentSession:
         self._save_timer: asyncio.Task | None = None
 
         self._oww: OpenWakeWordDetector | None = None
+        self._boost = QuietBoost(max_gain=settings.input_max_gain)
         self._wake_seg: SpeechSegmenter | None = None
         self._cmd_seg: SpeechSegmenter | None = None
         self._since_wake_seg: deque[np.ndarray] = deque()
@@ -337,6 +339,9 @@ class AgentSession:
 
     def _process_audio_sync(self, pcm: np.ndarray, mode: str) -> list[tuple]:
         f = pcm.astype(np.float32) / 32768.0
+        if self._boost.enabled:  # soft voices: raise quiet speech before wake/VAD/transcription
+            f = self._boost(f)
+            pcm = np.round(f * 32767).astype(np.int16)
         actions: list[tuple] = []
         if mode == "listen":
             if not self.wake_enabled:
