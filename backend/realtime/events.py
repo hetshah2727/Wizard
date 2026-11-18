@@ -136,6 +136,7 @@ def ev(type_: str, **payload: Any) -> dict:
     analysis.result        {request_id, status, message, elements, candidates, provider, model}
     draft.ready            {report, appended, analysis}
     draft.discarded        {report_id}
+    report.status          {report_id, status}   saved / discarded (chat cards update their badge)
     report.save_requested  {report_id}
     agent.say              {text, audio_url, expects_reply}   spoken reply (audio_url=None => browser voice)
     notice                 {level, message}

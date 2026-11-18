@@ -76,6 +76,15 @@ export interface LogEntry {
 }
 
 const CONSENT_KEY = "vva.cloudConsent";
+const CHAT_KEY = "vva.chat";
+
+/** Long conversations drop old text first; report cards stay (up to 12) so the images remain. */
+function trimChat(turns: ChatTurn[]): ChatTurn[] {
+  const shots = turns.filter((t) => t.shot).slice(-12);
+  const texts = turns.filter((t) => !t.shot).slice(-40);
+  const keep = new Set([...shots, ...texts]);
+  return turns.filter((t) => keep.has(t));
+}
 
 export function useVoiceAgent() {
   const [running, setRunning] = useState(false);
@@ -132,8 +141,35 @@ export function useVoiceAgent() {
 
   const addChat = useCallback((role: ChatTurn["role"], text: string, meta?: string, shot?: ChatShot) => {
     if (!text.trim() && !shot) return;
-    setChat((c) => [...c, { id: ++chatId.current, role, text, meta, shot, at: Date.now() }].slice(-30));
+    setChat((c) => trimChat([...c, { id: ++chatId.current, role, text, meta, shot, at: Date.now() }]));
   }, []);
+
+  /** Draft → saved / discarded: the report card in the conversation shows it. */
+  const setShotStatus = useCallback((reportId: string, status: NonNullable<ChatShot["status"]>) => {
+    setChat((c) =>
+      c.map((t) => (t.shot && t.shot.reportId === reportId && t.shot.status !== status ? { ...t, shot: { ...t.shot, status } } : t)),
+    );
+  }, []);
+
+  // the conversation (with its report cards) survives a page refresh in this browser tab
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(CHAT_KEY) || "[]") as ChatTurn[];
+      if (Array.isArray(saved) && saved.length) {
+        chatId.current = Math.max(...saved.map((t) => t.id || 0));
+        setChat(trimChat(saved));
+      }
+    } catch {
+      /* storage unavailable: start empty */
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CHAT_KEY, JSON.stringify(chat));
+    } catch {
+      /* ignore */
+    }
+  }, [chat]);
 
   const setRun = useCallback((r: CaptureRun | null) => {
     const prev = runRef.current;
@@ -222,6 +258,7 @@ export function useVoiceAgent() {
           status: "saved",
         });
         socketRef.current?.send({ type: "report.saved", report_id: d.id });
+        setShotStatus(d.id, "saved");
         applyDraft(null);
         setAnalysis(null);
         toast("success", `Report saved: ${saved.title}`, [
@@ -238,7 +275,7 @@ export function useVoiceAgent() {
         setSaving(false);
       }
     },
-    [applyDraft, toast, addLog],
+    [applyDraft, toast, addLog, setShotStatus],
   );
 
   // "Undo" on the saved toast: put the report back into draft review.
@@ -247,6 +284,7 @@ export function useVoiceAgent() {
       try {
         const r = await api.updateReport(id, { status: "draft" });
         applyDraft(r);
+        setShotStatus(r.id, "draft");
         socketRef.current?.send({ type: "draft.attach", report_id: r.id });
         addLog(`Report ${id.slice(0, 8)} moved back to draft`);
         window.dispatchEvent(new CustomEvent("vva:reports-changed"));
@@ -254,7 +292,7 @@ export function useVoiceAgent() {
         toast("error", `Undo failed: ${(err as Error).message}`);
       }
     },
-    [applyDraft, addLog, toast],
+    [applyDraft, addLog, toast, setShotStatus],
   );
   const undoSaveRef = useRef(undoSave);
   undoSaveRef.current = undoSave;
@@ -268,11 +306,12 @@ export function useVoiceAgent() {
       /* already gone */
     }
     socketRef.current?.send({ type: "draft.discarded", report_id: d.id });
+    setShotStatus(d.id, "discarded");
     applyDraft(null);
     setAnalysis(null);
     addLog("Draft discarded");
     window.dispatchEvent(new CustomEvent("vva:reports-changed"));
-  }, [applyDraft, addLog]);
+  }, [applyDraft, addLog, setShotStatus]);
 
   // ------------------------------------------------------------------ screenshot handling
   const grabFrame = useCallback(async (): Promise<CapturedFrame> => {
@@ -434,6 +473,7 @@ export function useVoiceAgent() {
               originalUrl: r.original_url,
               annotatedUrl: r.annotated_url,
               annotations: r.annotations,
+              status: r.status === "saved" ? ("saved" as const) : ("draft" as const),
             };
             runTimers.current.push(
               setTimeout(() => {
@@ -450,6 +490,9 @@ export function useVoiceAgent() {
             `${e.appended ? "Annotation added to" : "Draft"} ${e.report.id.slice(0, 8)} — ${e.report.annotations.length} annotation(s)`,
           );
           window.dispatchEvent(new CustomEvent("vva:reports-changed"));
+          break;
+        case "report.status":
+          setShotStatus(e.report_id, e.status);
           break;
         case "draft.discarded":
           if (draftRef.current?.id === e.report_id) {
@@ -482,7 +525,7 @@ export function useVoiceAgent() {
           break;
       }
     },
-    [wake, voice, addChat, addLog, grabFrame, handleScreenshotRequest, applyDraft, saveDraft, toast, clearRunTimers, setRun, patchRun],
+    [wake, voice, addChat, addLog, grabFrame, handleScreenshotRequest, applyDraft, saveDraft, toast, clearRunTimers, setRun, patchRun, setShotStatus],
   );
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;

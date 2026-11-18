@@ -117,7 +117,7 @@
   .icon:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
   .msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin}
-  .msg{max-width:85%;padding:7px 11px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;animation:in .22s var(--ease)}
+  .msg{flex:none;max-width:85%;padding:7px 11px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;animation:in .22s var(--ease)}
   .msg.user{align-self:flex-end;background:var(--ink);color:var(--ink-fg);border-bottom-right-radius:4px}
   .msg.agent{align-self:flex-start;background:var(--soft);color:var(--fg);border-bottom-left-radius:4px}
   .msg.sys{align-self:center;color:var(--muted);font-size:11.5px;padding:2px 0}
@@ -132,6 +132,10 @@
   .st i{width:6px;height:6px;border-radius:50%;background:#fff;animation:fade 1s ease-in-out infinite}
   .hd[data-k="ok"] .st{background:var(--ok);animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
   .hd[data-k="err"] .st{background:var(--bad)}
+  .badge2{flex:none;margin-left:auto;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;
+          background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+  .msg.shot.discarded{border-style:dashed;box-shadow:none}
+  .gone{padding:8px 11px;color:var(--muted);font-size:12px}
   .frame{position:relative;width:100%;background:var(--soft);cursor:zoom-in;overflow:hidden}
   .frame canvas,.frame svg,.frame .mk{position:absolute;inset:0;width:100%;height:100%;display:block}
   .frame .ann{opacity:0;transition:opacity .8s ease}
@@ -489,7 +493,7 @@
     const frame = el.querySelector(".frame"), hd = el.querySelector(".hd");
     frame.style.aspectRatio = `${W} / ${H}`;
     msgs.appendChild(el);
-    while (msgs.children.length > 40) msgs.removeChild(msgs.children[1]);
+    trimMsgs();
     msgs.scrollTop = msgs.scrollHeight;
     const api = {
       el, frame, W, H, timers: [],
@@ -534,18 +538,21 @@
     openPanel();
   }
 
-  function addShotMsg(m) {
+  const reportStatus = new Map(); // report id -> "saved" | "discarded"
+
+  function addShotMsg(m, replay = false) {
     const W = m.width || 1280, H = m.height || 800;
     const all = Array.isArray(m.marks) ? m.marks : [];
     const marks = m.appended ? all.slice(-1) : all; // follow-up on the same screenshot: only the new mark
     const firstIndex = all.length - marks.length + 1;
-    const b = pendingShot && !m.appended ? pendingShot : createShotBubble(W, H);
-    pendingShot = null;
+    const b = pendingShot && !m.appended && !replay ? pendingShot : createShotBubble(W, H);
+    if (!replay) pendingShot = null;
     b.timers.forEach(clearTimeout);
     const { el, frame } = b;
-    const instruction = (lastCmd && (lastCmd.comment || lastCmd.requested_change)) || m.transcription || "";
-    b.setStatus("busy", "Marking the bug", marks.length ? "" : "no element found");
-    openPanel();
+    el.dataset.report = String(m.report_id || "");
+    const instruction = (!replay && lastCmd && (lastCmd.comment || lastCmd.requested_change)) || m.transcription || "";
+    b.setStatus("busy", replay ? "Loading report" : "Marking the bug", !replay && !marks.length ? "no element found" : "");
+    if (!replay) openPanel();
 
     // caption: what you said + each mark's comment
     const cap = el.querySelector(".cap");
@@ -574,9 +581,17 @@
     acts.innerHTML = `<button class="btn" data-a="pv">${ICON_EYE}Preview</button><button class="btn" data-a="dl">${ICON_DL}Download</button>`;
 
     const short = String(m.report_id || "report").slice(0, 8);
-    const imgs = Promise.all([getImage(m.original_url), getImage(m.annotated_url)]);
-    imgs.catch(() => b.fail("The screenshot couldn’t be loaded from Jarvis."));
-    const preview = () => imgs.then(([orig, ann]) => openLightbox(m.title || "Annotated screenshot", orig, ann, short)).catch(() => {});
+    // replayed cards only need the final image; the original loads when you open the preview
+    const annP = getImage(m.annotated_url);
+    let origP = replay ? null : getImage(m.original_url);
+    const getOrig = () => (origP = origP || getImage(m.original_url));
+    const imgs = replay ? annP.then((ann) => [null, ann]) : Promise.all([getOrig(), annP]);
+    imgs.catch(() => {
+      if (reportStatus.get(String(m.report_id)) === "discarded") return;
+      b.fail(replay ? "This report’s screenshot is no longer available." : "The screenshot couldn’t be loaded from Jarvis.");
+    });
+    const preview = () => Promise.all([getOrig(), annP])
+      .then(([orig, ann]) => openLightbox(m.title || "Annotated screenshot", orig, ann, short)).catch(() => {});
     frame.setAttribute("role", "button");
     frame.tabIndex = 0;
     frame.setAttribute("aria-label", "Preview annotated screenshot");
@@ -587,17 +602,22 @@
       imgs.then(([, ann]) => saveBlob(ann.blob, `report-${short}-annotated.png`)).catch(() => {}));
 
     imgs.then(([orig, ann]) => {
-      const base = bitmapCanvas(orig.bitmap, 720);
       const top = bitmapCanvas(ann.bitmap, 720);
       top.className = "ann";
       frame.classList.remove("scanning");
-      frame.replaceChildren(base, top);
       const finish = () => {
         frame.classList.add("done");
         b.setStatus("ok", "Bug report ready", m.title || "");
         acts.hidden = false;
-        msgs.scrollTop = msgs.scrollHeight;
+        applyStatus(el, reportStatus.get(el.dataset.report));
+        if (!replay) msgs.scrollTop = msgs.scrollHeight;
       };
+      if (replay) {
+        frame.replaceChildren(top);
+        finish();
+        return;
+      }
+      frame.replaceChildren(bitmapCanvas(orig.bitmap, 720), top);
       // the pencil draws on the shared tab itself (over a frozen copy of the screenshot);
       // the bubble only shows it in miniature if this tab isn't the one being looked at
       if (playTabMarking(orig, ann, marks, firstIndex, instruction, finish)) {
@@ -606,6 +626,35 @@
         playMarking({ container: frame, W, H, marks, firstIndex, instruction, timers: b.timers, big: false, onDone: finish });
       }
     });
+  }
+
+  /** Saved / discarded badge on every card of that report (a follow-up adds a second card). */
+  function setReportStatus(id, status) {
+    if (!id) return;
+    reportStatus.set(String(id), status);
+    msgs.querySelectorAll(".msg.shot").forEach((el) => {
+      if (el.dataset.report === String(id)) applyStatus(el, status);
+    });
+  }
+  function applyStatus(el, status) {
+    const hd = el.querySelector(".hd");
+    if (!status || !hd) return; // no status yet, or the card is already shown as discarded
+    if (status === "discarded") {
+      const p = document.createElement("p");
+      p.className = "gone";
+      p.textContent = "Report discarded · " + (hd.querySelector(".sub").textContent || "");
+      el.classList.add("discarded");
+      el.replaceChildren(p);
+      return;
+    }
+    let badge = hd.querySelector(".badge2");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "badge2";
+      hd.appendChild(badge);
+    }
+    badge.textContent = status === "saved" ? "Saved" : "Draft";
+    badge.dataset.s = status;
   }
 
   // ---------------------------------------------------------------- marking on the shared tab
@@ -871,8 +920,16 @@
     el.className = "msg " + role;
     el.textContent = text;
     msgs.appendChild(el);
-    while (msgs.children.length > 40) msgs.removeChild(msgs.children[1]);
+    trimMsgs();
     msgs.scrollTop = msgs.scrollHeight;
+  }
+  /** Long chats drop old text first; report cards stay (up to 12) so their screenshots remain. */
+  function trimMsgs() {
+    const items = () => [...msgs.children].filter((c) => c !== empty);
+    let shots = items().filter((c) => c.classList.contains("shot"));
+    while (shots.length > 12) { shots[0].remove(); shots = shots.slice(1); }
+    let texts = items().filter((c) => !c.classList.contains("shot"));
+    while (texts.length > 40) { texts[0].remove(); texts = texts.slice(1); }
   }
   function showTyping() {
     if (typingEl) return;
@@ -973,6 +1030,9 @@
           openPanel();
         }
         break;
+      case "report.status":
+        setReportStatus(m.report_id, m.status);
+        break;
       case "error":
         removeTyping();
         if (pendingShot) { pendingShot.fail(m.message || "Something went wrong."); pendingShot = null; }
@@ -989,6 +1049,18 @@
   $("close").addEventListener("click", () => { panel.classList.remove("open"); userClosed = true; });
 
   chrome.runtime.onMessage.addListener((m) => onEvent(m));
+  // after a reload or navigation, bring the conversation back — report screenshots included
+  chrome.runtime.sendMessage({ type: "vva.history" }, (r) => {
+    void chrome.runtime.lastError;
+    if (!r || !Array.isArray(r.history) || !host.isConnected) return;
+    for (const m of r.history) {
+      if (m.type === "transcription.result") addMsg("user", m.text);
+      else if (m.type === "agent.say") addMsg("agent", m.text);
+      else if (m.type === "draft.ready" && m.annotated_url) addShotMsg(m, true);
+      else if (m.type === "report.status") setReportStatus(m.report_id, m.status);
+    }
+    removeTyping();
+  });
   chrome.runtime.sendMessage({ type: "vva.hello" }, (last) => {
     void chrome.runtime.lastError;
     if (last) onEvent(last);

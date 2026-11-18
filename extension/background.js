@@ -17,6 +17,27 @@ let reconnectTimer = null;
 let pingTimer = null;
 let last = { type: "agent.stopped" };
 let connected = false;
+
+// The conversation, kept here so a page reload/navigation can show it again (report cards
+// included). chrome.storage.session survives the service worker being suspended; it is cleared
+// when the browser closes and never leaves this machine.
+const HIST_TYPES = new Set(["transcription.result", "agent.say", "draft.ready", "report.status"]);
+let history = [];
+const histReady = chrome.storage.session.get("hist").then((r) => {
+  if (r && Array.isArray(r.hist)) history = r.hist;
+}).catch(() => {});
+function remember(msg) {
+  if (!HIST_TYPES.has(msg.type)) return;
+  history.push(msg);
+  // keep the last 60 entries, but never let old text push report cards out
+  if (history.length > 60) {
+    const shots = history.filter((m) => m.type === "draft.ready" || m.type === "report.status").slice(-40);
+    const texts = history.filter((m) => m.type !== "draft.ready" && m.type !== "report.status").slice(-40);
+    const keep = new Set([...shots, ...texts]);
+    history = history.filter((m) => keep.has(m));
+  }
+  chrome.storage.session.set({ hist: history }).catch(() => {});
+}
 let wasSharing = false;
 
 function broadcast(msg) {
@@ -72,6 +93,7 @@ async function connect() {
       if (sharing && !wasSharing) injectAll(); // make sure the presented tab has the assistant
       wasSharing = sharing;
     }
+    remember(msg);
     broadcast(msg);
   };
   ws.onclose = () => {
@@ -114,6 +136,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       else connect();
       sendResponse({ ok: true, base });
     });
+    return true; // async response
+  } else if (msg.type === "vva.history") {
+    histReady.then(() => sendResponse({ history }));
     return true; // async response
   } else if (msg.type === "vva.freeze") {
     // A still of the visible tab, shown frozen under the capture animation. Display only:

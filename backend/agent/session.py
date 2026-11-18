@@ -187,6 +187,7 @@ class AgentSession:
             self._cancel_save_timer()
             if event.report_id == self.draft_id:
                 self.draft_id = None
+            await self.send(ev("report.status", report_id=event.report_id, status="saved"))
             self.mode = "busy"
             await self.set_state(AgentState.COMPLETED, "Report saved.")
             self._say_soon("Report saved.")
@@ -197,6 +198,7 @@ class AgentSession:
         elif isinstance(event, DraftDiscarded):
             if event.report_id == self.draft_id:
                 self.draft_id = None
+            await self.send(ev("report.status", report_id=event.report_id, status="discarded"))
             if self.mode in ("listen", "idle") or self.state == AgentState.AWAITING_CONFIRMATION:
                 await self._back_to_listening()
         elif isinstance(event, AgentCancel):
@@ -585,6 +587,7 @@ class AgentSession:
                 await asyncio.to_thread(self._delete_draft, rid)
                 self.draft_id = None
                 await self.send(ev("draft.discarded", report_id=rid))
+                await self.send(ev("report.status", report_id=rid, status="discarded"))
                 await self.send(ev("notice", level="info", message="Draft discarded."))
                 self._say_soon("Okay, I discarded the draft.")
             await self._back_to_listening()

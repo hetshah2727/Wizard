@@ -165,6 +165,7 @@ export type ServerEvent =
   | { type: "screenshot.captured"; request_id: string; utterance_id: string; width: number; height: number }
   | { type: "draft.ready"; report: Report; appended: boolean; analysis: Analysis | null }
   | { type: "draft.discarded"; report_id: string }
+  | { type: "report.status"; report_id: string; status: "saved" | "discarded" }
   | { type: "report.save_requested"; report_id: string }
   | { type: "agent.say"; text: string; audio_url: string | null; expects_reply: boolean }
   | { type: "notice"; level: "info" | "warning"; message: string }

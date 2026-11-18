@@ -17,7 +17,14 @@ export interface ChatShot {
   originalUrl: string;
   annotatedUrl: string;
   annotations: Annotation[];
+  status?: "draft" | "saved" | "discarded";
 }
+
+const STATUS_CHIP = {
+  draft: { label: "Draft", cls: "bg-warn-soft text-warn" },
+  saved: { label: "Saved", cls: "bg-success-soft text-success" },
+  discarded: { label: "Discarded", cls: "bg-subtle text-faint" },
+} as const;
 
 /**
  * The agent's finished bug report, delivered into the conversation: the final annotated
@@ -28,6 +35,16 @@ export default function ScreenshotMessage({ shot, animate }: { shot: ChatShot; a
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const comments = shot.annotations.filter((a) => a.comment.trim());
+  const status = shot.status ?? "draft";
+  const chip = STATUS_CHIP[status];
+  if (status === "discarded") {
+    // the report (and its image) is gone; keep a trace in the conversation
+    return (
+      <div className="w-full max-w-[min(100%,26rem)] rounded-2xl rounded-bl-md border border-dashed border-line px-3.5 py-2 text-[12.5px] text-faint" data-testid="chat-screenshot-discarded">
+        Report discarded · {shot.title}
+      </div>
+    );
+  }
 
   return (
     <motion.figure
@@ -47,7 +64,17 @@ export default function ScreenshotMessage({ shot, animate }: { shot: ChatShot; a
           <Check size={12} />
         </motion.span>
         <span className="font-semibold text-heading">Bug report ready</span>
-        <span className="min-w-0 truncate text-faint">· {shot.title}</span>
+        <span className="min-w-0 flex-1 truncate text-faint">· {shot.title}</span>
+        <motion.span
+          key={status}
+          className={`shrink-0 rounded-full px-2 py-px text-[11px] font-medium ${chip.cls}`}
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 500, damping: 24 }}
+          data-testid="chat-screenshot-status"
+        >
+          {chip.label}
+        </motion.span>
       </div>
       <button
         type="button"
