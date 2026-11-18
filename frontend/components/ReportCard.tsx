@@ -18,54 +18,67 @@ export function relativeDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-/** One report as a scannable list row: thumbnail, title, voice instruction, when, status. */
+function StatusBadge({ status }: { status: ReportSummary["status"] }) {
+  const draft = status === "draft";
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+        draft ? "bg-warn-soft text-warn" : "bg-success-soft text-success"
+      }`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${draft ? "bg-warn-solid" : "bg-success-solid"}`} aria-hidden="true" />
+      {draft ? "Draft" : "Saved"}
+    </span>
+  );
+}
+
+/** One report as a list row: thumbnail zoomed onto the marks, title, spoken instruction, and aligned status / marks / time. */
 export default function ReportRow({ report, index = 0 }: { report: ReportSummary; index?: number }) {
   const fresh = Date.now() - new Date(report.created_at).getTime() < 30_000;
-  const said = report.transcription?.trim();
+  const said = report.transcription?.trim() || report.requested_change;
+  const marks = `${report.annotation_count} mark${report.annotation_count === 1 ? "" : "s"}`;
   return (
     <li style={{ "--i": index } as React.CSSProperties} className={fresh ? "row-new" : undefined}>
       <Link
         href={`/reports/${report.id}`}
-        className="row-interactive group relative flex items-center gap-4 px-4 py-3 transition-colors duration-200 hover:bg-subtle active:bg-secondary sm:px-5"
+        className="row-interactive group flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-subtle sm:px-5"
         data-testid="report-row"
       >
-        {/* accent bar slides in on hover */}
-        <span className="absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-300 group-hover:scale-y-100" aria-hidden="true" />
         <ReportImage
-          src={assetUrl(report.annotated_url)}
+          src={assetUrl(report.thumb_url || report.annotated_url)}
           alt=""
           compact
-          className="row-thumb h-12 w-20 shrink-0 rounded-md border border-line object-cover object-top"
+          className={`row-thumb h-[54px] w-[90px] shrink-0 rounded-md border border-line object-cover sm:h-[58px] sm:w-[96px] ${
+            report.thumb_url ? "object-center" : "object-top"
+          }`}
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-medium text-fg transition-colors group-hover:text-primary">{report.title}</p>
-            {report.status === "draft" ? (
-              <span className="shrink-0 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
-            ) : (
-              <span className="shrink-0 rounded-full bg-success-soft px-2 py-px text-[11px] font-medium text-success">Saved</span>
-            )}
-            {fresh ? <span className="shrink-0 rounded-full bg-accent-soft px-2 py-px text-[11px] font-semibold text-primary">New</span> : null}
-          </div>
+          <p className="line-clamp-2 text-sm font-medium text-fg sm:truncate">
+            {report.title}
+            {fresh ? <span className="ml-2 align-middle text-xs font-semibold text-primary">New</span> : null}
+          </p>
           {said ? (
-            <p className="flex min-w-0 items-center gap-1 text-[13px] text-muted">
-              <Mic size={12} className="shrink-0 text-faint" />
-              <span className="truncate italic">“{said}”</span>
+            <p className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-[13px] text-faint sm:flex" title={said}>
+              <Mic size={12} className="shrink-0" />
+              <span className="truncate">{said}</span>
             </p>
-          ) : (
-            <p className="truncate text-[13px] text-muted">{report.requested_change || "No change described"}</p>
-          )}
-          <p className="text-[11.5px] text-faint sm:hidden" title={formatDate(report.created_at)}>
-            {relativeDate(report.created_at)}
+          ) : null}
+          {/* phones: one meta line instead of columns */}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs whitespace-nowrap text-faint sm:hidden">
+            <StatusBadge status={report.status} />
+            <span>
+              {marks} · <span title={formatDate(report.created_at)}>{relativeDate(report.created_at)}</span>
+            </span>
           </p>
         </div>
-        <div className="hidden shrink-0 text-right text-xs text-faint sm:block">
-          <p title={formatDate(report.created_at)}>{relativeDate(report.created_at)}</p>
-          <p>
-            {report.annotation_count} mark{report.annotation_count === 1 ? "" : "s"}
-          </p>
+        <div className="hidden w-20 shrink-0 sm:block">
+          <StatusBadge status={report.status} />
         </div>
-        <ChevronRight className="shrink-0 text-faint transition-transform duration-300 group-hover:translate-x-1 group-hover:text-primary" />
+        <span className="hidden w-16 shrink-0 text-right text-[13px] text-faint tabular-nums sm:block">{marks}</span>
+        <span className="hidden w-24 shrink-0 text-right text-[13px] text-faint sm:block" title={formatDate(report.created_at)}>
+          {relativeDate(report.created_at)}
+        </span>
+        <ChevronRight className="shrink-0 text-faint transition-colors group-hover:text-fg" />
       </Link>
     </li>
   );

@@ -63,6 +63,8 @@ export interface ReportSummary {
   annotation_count: number;
   annotated_url: string;
   original_url: string;
+  /** small image zoomed onto the marks, for list rows */
+  thumb_url?: string;
 }
 
 export interface ReportList {

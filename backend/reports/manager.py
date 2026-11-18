@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import wave
 from datetime import datetime, timedelta, timezone
 
@@ -27,14 +28,25 @@ def _keys(report_id: str) -> tuple[str, str]:
     return f"reports/{report_id}/original.png", f"reports/{report_id}/annotated.png"
 
 
-def make_title(command: ParsedCommand | None, transcript: str) -> str:
-    if command and command.requested_change:
+def _short(text: str, limit: int = 70) -> str:
+    """First sentence, cut at a word boundary — titles must scan in a list."""
+    text = " ".join(text.split())
+    text = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0].rstrip(".!? ")
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(",;:- ") + "…"
+    return text
+
+
+def make_title(command: ParsedCommand | None, transcript: str, suggested: str = "") -> str:
+    if suggested.strip():
+        title = suggested
+    elif command and command.requested_change:
         title = command.requested_change
     elif command and command.target:
         title = f"Review {command.target}"
     else:
         title = transcript.strip() or "Screen capture"
-    title = title.strip().rstrip(".")
+    title = _short(title.strip())
     return (title[:1].upper() + title[1:])[:120] or "Screen capture"
 
 
@@ -59,6 +71,69 @@ def render_and_store(report: Report) -> None:
     _, annotated_key = _keys(report.id)
     storage.save_bytes(annotated_key, annotated)
     report.annotated_image_path = annotated_key
+    try:
+        storage.save_bytes(_thumb_key(report.id), make_thumb(annotated, _boxes(report.annotations)))
+    except Exception as exc:  # the list falls back to generating it on request
+        logger.warning("thumbnail failed for %s: %s", report.id, exc)
+
+
+def _thumb_key(report_id: str) -> str:
+    return f"reports/{report_id}/thumb.jpg"
+
+
+def _boxes(anns) -> list[tuple[int, int, int, int]]:
+    return [(a.x1, a.y1, a.x2, a.y2) for a in anns]
+
+
+THUMB_SIZE = (480, 288)  # 5:3
+
+
+def make_thumb(annotated_png: bytes, boxes: list[tuple[int, int, int, int]], size=THUMB_SIZE) -> bytes:
+    """A small JPEG zoomed onto the marked area, so a list row shows *what* was flagged."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(annotated_png)).convert("RGB")
+    W, H = im.size
+    tw, th = size
+    aspect = tw / th
+    if boxes:
+        x1, y1 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        x2, y2 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+        # room for the pencil loop, the number badge and the comment label drawn around the box
+        pad = max(0.3 * max(x2 - x1, y2 - y1), 0.05 * W)
+        x1, y1, x2, y2 = x1 - pad, y1 - pad * 1.4, x2 + pad, y2 + pad
+    else:
+        x1, y1, x2, y2 = 0, 0, W, W / aspect
+    w, h = x2 - x1, y2 - y1
+    if w / h < aspect:  # widen / heighten to the thumbnail's shape around the same centre
+        cx, w = (x1 + x2) / 2, h * aspect
+        x1, x2 = cx - w / 2, cx + w / 2
+    else:
+        cy, h = (y1 + y2) / 2, w / aspect
+        y1, y2 = cy - h / 2, cy + h / 2
+    if w > W or h > H:  # bigger than the screenshot: show it whole
+        s = min(W / w, H / h)
+        cx, cy, w, h = (x1 + x2) / 2, (y1 + y2) / 2, w * s, h * s
+        x1, y1 = cx - w / 2, cy - h / 2
+    x1 = min(max(0, x1), W - w)
+    y1 = min(max(0, y1), H - h)
+    crop = im.crop((round(x1), round(y1), round(x1 + w), round(y1 + h))).resize(size, Image.LANCZOS)
+    buf = io.BytesIO()
+    crop.save(buf, format="JPEG", quality=84, optimize=True)
+    return buf.getvalue()
+
+
+def thumbnail(report: Report) -> bytes:
+    """Stored thumbnail, generated (and stored) on first request for older reports."""
+    storage = get_storage()
+    key = _thumb_key(report.id)
+    try:
+        return storage.read_bytes(key)
+    except FileNotFoundError:
+        data = make_thumb(storage.read_bytes(report.annotated_image_path or report.original_image_path),
+                          _boxes(report.annotations))
+        storage.save_bytes(key, data)
+        return data
 
 
 def elements_to_annotations(elements: list[VisionElement], start_index: int = 0) -> list[Annotation]:
@@ -90,7 +165,7 @@ def create_draft(
     get_storage().save_bytes(original_key, png_bytes)
     report = Report(
         id=report_id,
-        title=make_title(command, transcript),
+        title=make_title(command, transcript, vision.title if vision else ""),
         transcription=transcript,
         command_intent=command.intent.value if command else "capture_screen",
         requested_change=(command.requested_change or "") if command else "",
@@ -117,8 +192,10 @@ def create_draft(
 
 
 def add_elements(db: Session, report: Report, elements: list[VisionElement], transcript: str,
-                 command: ParsedCommand) -> Report:
+                 command: ParsedCommand, title: str = "") -> Report:
     """Append annotations from a follow-up voice command to an existing draft."""
+    if title and elements and not report.annotations:
+        report.title = make_title(command, transcript, title)  # "capture this" first, then "circle X"
     report.annotations.extend(elements_to_annotations(elements, start_index=len(report.annotations)))
     report.transcription = (report.transcription + "\n" + transcript).strip()
     if command.requested_change:
@@ -251,6 +328,10 @@ def _urls(report_id: str, updated: datetime | None) -> tuple[str, str]:
     return (f"/api/reports/{report_id}/original", f"/api/reports/{report_id}/annotated?v={v}")
 
 
+def _thumb_url(report_id: str, updated: datetime | None) -> str:
+    return f"/api/reports/{report_id}/thumb?v={int(updated.timestamp()) if updated else 0}"
+
+
 def to_out(report: Report) -> ReportOut:
     out = ReportOut.model_validate(report)
     out.original_url, out.annotated_url = _urls(report.id, report.updated_at)
@@ -264,6 +345,7 @@ def to_summary(report: Report) -> ReportSummary:
         requested_change=report.requested_change, transcription=report.transcription or "",
         created_at=report.created_at,
         annotation_count=len(report.annotations), annotated_url=annotated_url, original_url=original_url,
+        thumb_url=_thumb_url(report.id, report.updated_at),
     )
 
 

@@ -126,3 +126,4 @@ class VisionResult(BaseModel):
     message: str = ""
     provider: str = ""
     model: str = ""
+    title: str = ""  # short report title suggested by the vision model (empty if none)

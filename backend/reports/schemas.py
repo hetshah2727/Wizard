@@ -78,6 +78,7 @@ class ReportSummary(BaseModel):
     annotation_count: int
     annotated_url: str
     original_url: str
+    thumb_url: str = ""
 
 
 class ReportList(BaseModel):

@@ -65,8 +65,8 @@ export default function ReportsPage() {
   return (
     <div className="page-enter space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-heading">Reports</h1>
-        <p className="mt-1 text-sm text-muted" data-testid="report-total">
+        <h1 className="text-page">Reports</h1>
+        <p className="mt-1 text-sm text-faint" data-testid="report-total">
           <span className="tabular-nums">{shownTotal}</span> {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
           {total === 1 ? "" : "s"}
         </p>

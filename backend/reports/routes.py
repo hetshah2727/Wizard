@@ -130,6 +130,17 @@ def get_annotated(report_id: str, download: bool = False, db: Session = Depends(
     return _image_response(report.annotated_image_path, f"report-{report.id[:8]}-annotated.png", download)
 
 
+@router.get("/{report_id}/thumb")
+def get_thumb(report_id: str, db: Session = Depends(get_db)):
+    report = _get_or_404(db, report_id)
+    try:
+        data = manager.thumbnail(report)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Image file missing") from exc
+    return Response(content=data, media_type="image/jpeg", headers={
+        "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/{report_id}/export")
 def export_report(report_id: str, db: Session = Depends(get_db)):
     report = _get_or_404(db, report_id)

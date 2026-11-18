@@ -87,10 +87,10 @@ class Settings(BaseSettings):
     #   transcript   -> local Whisper keyword spotting of WAKE_PHRASE on short
     #                   VAD speech segments (works for "Hey Visual" with no training)
     wake_word_engines: str = "openwakeword,transcript"
-    wake_phrase: str = "hey visual"
+    wake_phrase: str = "hey jarvis"
     # "hey jarvis" too: it is the neural model's phrase, so the transcript engine backs it up when
     # the model's score is borderline (quiet voice, distance, accent)
-    wake_phrase_aliases: str = ("hey vishal,hey visuals,hi visual,hey bisual,a visual,hey wizual,"
+    wake_phrase_aliases: str = ("hey visual,hey vishal,hey visuals,hi visual,hey bisual,a visual,hey wizual,"
                                 "hey jarvis,hi jarvis,hey jarvis's,a jarvis,hey jervis,ok jarvis")
     wake_word_models: str = "hey_jarvis"  # names of pretrained models or paths to .onnx/.tflite
     wake_word_threshold: float = 0.4  # openWakeWord score; lower = catches softer voices, more false wakes

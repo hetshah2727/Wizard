@@ -5,7 +5,9 @@ import { useAgent } from "@/context/AgentContext";
 import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
 import { Orb, STATE_META, StepProgress } from "./AgentStatus";
 import ScreenshotMessage from "./ScreenshotMessage";
-import { Alert, Mic, Play, Refresh, Send, Settings, Stop, X } from "./icons";
+import SessionStart from "./SessionStart";
+import SettingsPopover from "./SettingsPopover";
+import { Alert, Mic, Refresh, Send, Stop, X } from "./icons";
 import { useHotkey } from "./motion";
 
 const EXAMPLES = [
@@ -14,113 +16,6 @@ const EXAMPLES = [
   "highlight the footer, the spacing is wrong",
   "point at the logo, it should be centred",
 ];
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  hint?: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-fg">{label}</p>
-        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors duration-300 active:[&>span]:w-5 ${checked ? "bg-accent" : "bg-line-strong"}`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[transform,width] duration-300 ease-[var(--ease-spring)] ${
-            checked ? "translate-x-4" : "translate-x-0"
-          }`}
-        />
-      </button>
-    </div>
-  );
-}
-
-/** Settings live behind one gear button instead of crowding the session card. */
-function SettingsPopover() {
-  const a = useAgent();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const vision = a.config?.vision;
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        className="btn-icon"
-        aria-label="Session settings"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Settings className={`transition-transform duration-500 ease-[var(--ease-out)] ${open ? "rotate-90" : ""}`} />
-      </button>
-      {open ? (
-        <div
-          role="dialog"
-          aria-label="Session settings"
-          className="menu-in absolute top-11 right-0 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-4"
-          style={{ boxShadow: "var(--shadow-pop)" }}
-        >
-          <p className="mb-1 text-[13px] font-semibold text-fg">Settings</p>
-          <div className="divide-y divide-line">
-            <Toggle
-              checked={a.wake.enabled}
-              onChange={a.setWakeEnabled}
-              label="Listen for “Hey Visual”"
-              hint="Off: use the mic button or type instead."
-            />
-            <Toggle
-              checked={a.voice.enabled}
-              onChange={a.voice.setEnabled}
-              label="Spoken replies"
-              hint="Jarvis answers out loud and waits for your reply."
-            />
-            <Toggle
-              checked={a.cloudConsent}
-              onChange={a.setCloudConsent}
-              label="Let Gemini see screenshots"
-              hint={
-                vision && !vision.available
-                  ? `Unavailable right now: ${vision.reason}`
-                  : "Finds the element you describe. Screenshots only, never audio."
-              }
-            />
-          </div>
-          <p className="mt-2 text-xs text-faint">
-            Speech recognition:{" "}
-            {a.config?.stt?.provider === "groq" ? "Groq (only what you say after “Hey Visual”)" : "on this server"}.
-          </p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 function ConversationLog({ thinking }: { thinking: boolean }) {
   const { chat, running } = useAgent();
@@ -138,7 +33,7 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
   if (!chat.length)
     return (
       <div className="px-5 py-8 text-center" data-testid="chat-empty">
-        <p className="text-sm text-muted">{running ? "Say “Hey Visual”, then try:" : "Once you start, try saying:"}</p>
+        <p className="text-sm text-muted">{running ? "Say “Hey Jarvis”, then try:" : "Once you start, try saying:"}</p>
         <p key={ex} className="fade-up mt-1 text-[15px] text-fg">
           “{EXAMPLES[ex]}”
         </p>
@@ -179,7 +74,7 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
 
 /** What the user can do right now, in one sentence. */
 function nextStep(a: ReturnType<typeof useAgent>): string {
-  if (!a.running) return "Click Start session. You’ll pick the tab to test, then allow the microphone.";
+  if (!a.running) return "Click Start session — pick the tab you’re testing and allow the microphone. That’s all.";
   if (a.socketStatus !== "connected" && a.agentState !== "ERROR") return "Connecting to Jarvis…";
   switch (a.agentState) {
     case "IDLE":
@@ -187,11 +82,11 @@ function nextStep(a: ReturnType<typeof useAgent>): string {
     case "WAITING_FOR_WAKE_WORD":
     case "COMPLETED":
       return a.wake.enabled
-        ? "Say “Hey Visual”, then describe the problem."
+        ? "Say “Hey Jarvis”, then describe the problem."
         : "Click the mic button or type what’s wrong.";
     case "RECORDING":
       if (a.draft) return "Your turn — say “save it”, or describe another change.";
-      return a.followup ? "Your turn — no need to say “Hey Visual”." : "Speak now. I’ll stop when you pause.";
+      return a.followup ? "Your turn — no need to say “Hey Jarvis”." : "Speak now. I’ll stop when you pause.";
     case "AWAITING_CONFIRMATION":
       return "Say “save it”, or adjust the markup below and click Save.";
     case "ERROR":
@@ -259,7 +154,7 @@ function Problem() {
 export default function VoiceAgent() {
   const a = useAgent();
   const [text, setText] = useState("");
-  const secure = useSecureContext();
+
   const meta = STATE_META[a.agentState] ?? STATE_META.IDLE;
   const recording = a.agentState === "RECORDING";
   const busy = a.running && !!meta.busy && !recording;
@@ -279,11 +174,13 @@ export default function VoiceAgent() {
     !inputLocked,
   );
   const level = a.running && a.mic.status === "active" ? a.mic.level : undefined;
-  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} />;
+  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={44} />;
+
+  if (!a.running) return <SessionStart />;
 
   return (
-    <section className="card" aria-labelledby="session-title" data-testid="session-card">
-      <div className="flex flex-wrap items-center gap-4 p-5">
+    <div className="flex min-w-0 flex-col" aria-labelledby="session-title" data-testid="session-card">
+      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
         {/* the orb doubles as a push-to-talk button once a session is live */}
         {recording ? (
           <button type="button" className="orb-button" onClick={a.recordStop} aria-label="Finish speaking" title="Finish speaking">
@@ -297,25 +194,19 @@ export default function VoiceAgent() {
           orb
         )}
         <div className="min-w-0 flex-1 basis-48">
-          <h2 id="session-title" className="text-[15px] font-semibold text-heading" aria-live="polite" data-testid="session-status">
+          <h2 id="session-title" className="text-section" aria-live="polite" data-testid="session-status">
             <span key={status} className="fade-up inline-block">
               {status}
             </span>
           </h2>
-          <p key={nextStep(a)} className="fade-up text-[13px] text-muted" data-testid="next-step">
+          <p key={nextStep(a)} className="fade-up text-[13px] text-faint" data-testid="next-step">
             {nextStep(a)}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          {a.running ? (
-            <button className="btn-secondary" onClick={a.stop}>
-              <Stop size={14} /> Stop
-            </button>
-          ) : (
-            <button className={`btn-primary ${secure ? "attention" : ""}`} onClick={() => void a.start()} disabled={!secure}>
-              <Play size={14} /> Start session
-            </button>
-          )}
+          <button className="btn-secondary btn-sm" onClick={a.stop}>
+            <Stop size={13} /> Stop
+          </button>
           <SettingsPopover />
         </div>
       </div>
@@ -328,7 +219,7 @@ export default function VoiceAgent() {
         ) : null}
       </div>
 
-      <div className="mt-4 border-t border-line">
+      <div className="mt-4 flex-1 border-t border-line">
         <ConversationLog thinking={busy} />
         {a.command ? (
           <p key={a.command.annotation_type + (a.command.target ?? "")} className="fade-up border-t border-line px-5 py-2 text-xs text-faint" data-testid="understood">
@@ -408,6 +299,6 @@ export default function VoiceAgent() {
           <Send className={`transition-transform duration-300 ${text.trim() && !inputLocked ? "translate-x-px -translate-y-px" : ""}`} />
         </button>
       </form>
-    </section>
+    </div>
   );
 }

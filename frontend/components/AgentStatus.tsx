@@ -7,7 +7,7 @@ type Mood = "off" | "idle" | "listen" | "think" | "speak" | "confirm" | "error";
 /** Plain-language copy for every agent state. */
 export const STATE_META: Record<AgentStateName, { label: string; mood: Mood; busy?: boolean; step?: number }> = {
   IDLE: { label: "Starting up", mood: "think" },
-  WAITING_FOR_WAKE_WORD: { label: "Listening for “Hey Visual”", mood: "idle" },
+  WAITING_FOR_WAKE_WORD: { label: "Listening for “Hey Jarvis”", mood: "idle" },
   RECORDING: { label: "Listening to you", mood: "listen", busy: true },
   TRANSCRIBING: { label: "Understanding", mood: "think", busy: true, step: 1 },
   CAPTURING_SCREEN: { label: "Capturing the tab", mood: "think", busy: true, step: 2 },
@@ -103,8 +103,7 @@ export function StepProgress({ state }: { state: AgentStateName }) {
   const pct = (meta.step / STEP_COUNT) * 100;
   return (
     <div className="fade-up" data-testid="step-progress">
-      <div className="mb-1.5 flex justify-between text-xs text-faint">
-        <span key={meta.label} className="slide-in-right">{meta.label}…</span>
+      <div className="mb-1.5 flex justify-end text-xs text-faint">
         <span className="tabular-nums">
           Step {meta.step} of {STEP_COUNT}
         </span>

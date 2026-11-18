@@ -203,20 +203,20 @@
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 <div class="wrap" id="wrap">
-  <div class="panel" id="panel" role="dialog" aria-label="Visual Agent conversation">
+  <div class="panel" id="panel" role="dialog" aria-label="Jarvis conversation">
     <div class="head">
       <span class="state" aria-hidden="true"></span>
-      <div class="t"><b>Visual Agent</b><small id="sub">Say “Hey Visual” to start</small></div>
+      <div class="t"><b>Jarvis</b><small id="sub">Say “Hey Jarvis” to start</small></div>
       <button class="icon" id="close" aria-label="Minimise">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
       </button>
     </div>
-    <div class="msgs" id="msgs"><div class="empty" id="empty">Say <span class="kw">Hey Visual</span>, then describe what to capture.<span class="eg">“Circle the login button — it should be green.”</span></div></div>
-    <div class="foot" id="foot"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="status">Listening for “Hey Visual”</span></div>
+    <div class="msgs" id="msgs"><div class="empty" id="empty">Say <span class="kw">Hey Jarvis</span>, then describe what to capture.<span class="eg">“Circle the login button — it should be green.”</span></div></div>
+    <div class="foot" id="foot"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="status">Listening for “Hey Jarvis”</span></div>
   </div>
   <span class="pulse"></span>
   <span class="ring"></span>
-  <button class="fab" id="fab" aria-label="Visual Agent"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+  <button class="fab" id="fab" aria-label="Jarvis"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
   <span class="badge" aria-hidden="true"></span>
 </div>`;
 
@@ -871,7 +871,7 @@
   let userClosed = false, collapseTimer = null, wakeTimer = null, speakTimer = null, typingEl = null;
 
   const STATUS = {
-    WAITING_FOR_WAKE_WORD: ["Listening for “Hey Visual”", ""],
+    WAITING_FOR_WAKE_WORD: ["Listening for “Hey Jarvis”", ""],
     RECORDING: ["I'm listening…", "listen"],
     TRANSCRIBING: ["Understanding…", "think"],
     CAPTURING_SCREEN: ["Capturing the screen…", "think"],
@@ -953,7 +953,7 @@
     const [label, mood] = STATUS[s] || [s, "think"];
     statusEl.textContent = s === "ERROR" && detail ? detail : label;
     foot.classList.toggle("live", s === "RECORDING");
-    const SHORT = { RECORDING: "Listening…", WAITING_FOR_WAKE_WORD: "Say “Hey Visual” to start",
+    const SHORT = { RECORDING: "Listening…", WAITING_FOR_WAKE_WORD: "Say “Hey Jarvis” to start",
                     AWAITING_CONFIRMATION: "Draft ready", ERROR: "Something went wrong" };
     sub.textContent = SHORT[s] || label;
     setMood(mood);

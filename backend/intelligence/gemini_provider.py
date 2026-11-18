@@ -44,6 +44,9 @@ class _GeminiElement(BaseModel):
 
 class _GeminiOutput(BaseModel):
     status: Literal["success", "ambiguous", "not_found"]
+    title: str = Field(default="", description="Bug-report title in English, at most 8 words: the element and the change, "
+                                   "e.g. 'New Invoice button should be green' or 'Redesign the invoice summary cards'. "
+                                   "Ignore filler and background chatter in the transcript.")
     elements: list[_GeminiElement]
     message: str = Field(description="Empty on success; otherwise why the element is ambiguous or not visible.")
 
@@ -105,6 +108,11 @@ def _build_prompt(req: VisionRequest) -> str:
         lines.append("The user used a deictic reference (this/here); use the cursor/focus if visible.")
     lines.append("Locate the element(s) and respond with the JSON schema.")
     return "\n".join(lines)
+
+
+def _clean_title(title: str) -> str:
+    t = " ".join((title or "").split()).strip(" .\"'")
+    return (t[:1].upper() + t[1:])[:90]
 
 
 class GeminiVisionProvider(VisionProvider):
@@ -271,7 +279,7 @@ class GeminiVisionProvider(VisionProvider):
                 source="ai",
             ))
 
-        base = dict(provider=self.name, model=used_model)
+        base = dict(provider=self.name, model=used_model, title=_clean_title(out.title))
         if out.status == "not_found" and not elements:
             return VisionResult(status=VisionStatus.NOT_FOUND, message=out.message or
                                 "The requested element could not be found in the screenshot.", **base)

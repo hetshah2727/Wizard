@@ -13,20 +13,20 @@ function Row({ k, v, tone }: { k: string; v: React.ReactNode; tone?: "ok" | "bad
   );
 }
 
-/** Technical detail for whoever is debugging Jarvis — collapsed out of everyone else's way. */
+/** Technical detail for whoever is debugging Jarvis — tucked inside Settings, collapsed by default. */
 export default function Diagnostics() {
   const a = useAgent();
   const overlay = useOverlayStatus(8000);
   const ext = useLocalExtension();
   const vision = a.config?.vision;
   return (
-    <details className="group card collapsible" data-testid="diagnostics">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-sm font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="transition-transform duration-300 group-open:rotate-90" />
-        Diagnostics
+    <details className="group collapsible" data-testid="diagnostics">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2 text-[13px] font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={14} className="transition-transform duration-200 group-open:rotate-90" />
+        System status
       </summary>
-      <div className="grid gap-6 border-t border-line p-5 md:grid-cols-2">
-        <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1.5 text-[13px]">
+      <div className="space-y-4 pt-1 pb-1">
+        <dl className="grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1 text-xs [&_dd]:break-words">
           <Row k="Microphone" v={`${a.mic.status}${a.mic.status === "active" ? ` · level ${Math.round(a.mic.level * 100)}%` : ""}`} tone={a.mic.status === "active" ? "ok" : a.mic.status === "denied" || a.mic.status === "error" ? "bad" : undefined} />
           <Row k="Connection" v={a.socketStatus} tone={a.socketStatus === "connected" ? "ok" : a.socketStatus === "reconnecting" ? "bad" : undefined} />
           <Row k="Agent state" v={a.agentState} />
@@ -47,9 +47,9 @@ export default function Diagnostics() {
           <Row k="Session" v={a.sessionId ? a.sessionId.slice(0, 12) : "—"} />
         </dl>
         <div>
-          <p className="mb-2 text-[13px] font-medium text-muted">Activity</p>
+          <p className="mb-1.5 text-xs font-medium text-muted">Activity</p>
           {a.log.length ? (
-            <ul className="max-h-52 space-y-1 overflow-auto font-mono text-xs text-muted" data-testid="activity-log">
+            <ul className="max-h-40 space-y-1 overflow-auto font-mono text-[11px] text-muted" data-testid="activity-log">
               {a.log.map((l, i) => (
                 <li key={i}>
                   <span className="text-faint">{new Date(l.at).toLocaleTimeString()}</span> {l.text}
@@ -57,7 +57,7 @@ export default function Diagnostics() {
               ))}
             </ul>
           ) : (
-            <p className="text-[13px] text-faint">Events appear here once a session starts.</p>
+            <p className="text-xs text-faint">Events appear here once a session starts.</p>
           )}
         </div>
       </div>

@@ -8,7 +8,7 @@ let defaultBase = "";
 let addrTouched = false;
 
 const LABELS = {
-  WAITING_FOR_WAKE_WORD: "Listening for “Hey Visual”",
+  WAITING_FOR_WAKE_WORD: "Listening for “Hey Jarvis”",
   RECORDING: "Listening to you",
   TRANSCRIBING: "Understanding",
   CAPTURING_SCREEN: "Capturing",

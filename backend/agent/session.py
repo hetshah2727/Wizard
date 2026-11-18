@@ -305,6 +305,7 @@ class AgentSession:
             names.append(f"“{settings.wake_phrase.title()}”")
         if self._oww:
             names += [f"“{m.replace('_', ' ').title()}”" for m in settings.wake_model_list if "/" not in m and "\\" not in m]
+        names = list(dict.fromkeys(names))  # "Hey Jarvis" is both the phrase and the model: say it once
         return f"Say {' or '.join(names) or 'the wake word'} to start."
 
     async def _delayed_listen(self, delay: float, only_if: AgentState) -> None:
@@ -763,7 +764,7 @@ class AgentSession:
             report = manager.get_report(db, rid)
             if report is None:
                 raise AgentError("draft_missing", "The current draft no longer exists.")
-            report = manager.add_elements(db, report, vision.elements, cmd.raw_text, cmd)
+            report = manager.add_elements(db, report, vision.elements, cmd.raw_text, cmd, vision.title)
             return manager.to_out(report).model_dump(mode="json")
 
     def _load_draft_marks(self, rid: str) -> tuple[bytes, int, int, list[VisionElement]] | None:

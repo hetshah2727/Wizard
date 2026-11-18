@@ -71,10 +71,7 @@ export default function DraftPanel() {
       <div className="flex flex-wrap items-start gap-4 border-b border-line px-5 py-4">
         <div className="min-w-0 flex-1 basis-64">
           <p id="draft-title" className="flex items-center gap-2 text-[13px] font-medium text-warn">
-            <span className="relative grid h-2 w-2" aria-hidden="true">
-              <span className="absolute inset-0 animate-ping rounded-full bg-warn-solid/60" />
-              <span className="relative h-2 w-2 rounded-full bg-warn-solid" />
-            </span>{" "}
+            <span className="h-2 w-2 rounded-full bg-warn-solid" aria-hidden="true" />
             Draft — review before saving
           </p>
           <input
@@ -138,7 +135,7 @@ export default function DraftPanel() {
         <span>
           <Kbd>Esc</Kbd> discard
         </span>
-        <span>Or say “save it”, or add more: “Hey Visual, also box the footer”.</span>
+        <span>Or say “save it”, or add more: “Hey Jarvis, also box the footer”.</span>
       </p>
     </section>
   );

@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CaptureStage from "@/components/CaptureStage";
-import Diagnostics from "@/components/Diagnostics";
 import DraftPanel from "@/components/DraftPanel";
 import EmptyState from "@/components/EmptyState";
+import ExtensionUpdateBanner from "@/components/ExtensionUpdateBanner";
 import ReportRow from "@/components/ReportCard";
 import ScreenCapture from "@/components/ScreenCapture";
-import SetupChecklist from "@/components/SetupChecklist";
 import VoiceAgent from "@/components/VoiceAgent";
 import { Refresh } from "@/components/icons";
 import { RowSkeletons } from "@/components/motion";
@@ -40,8 +39,8 @@ export default function DashboardPage() {
   return (
     <div className="page-enter space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-heading sm:text-2xl">Capture a bug</h1>
-        <p className="mt-1 text-sm text-muted">Point at the problem out loud. Jarvis marks it on a screenshot and files the report.</p>
+        <h1 className="text-page">Capture</h1>
+        <p className="mt-1 text-sm text-faint">Report UI bugs by voice, straight from the tab you’re testing.</p>
       </div>
 
       {loadError ? (
@@ -59,21 +58,22 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      <SetupChecklist />
+      <ExtensionUpdateBanner />
       <DraftPanel />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      {/* the one primary surface: conversation on the left, the tab you're testing on the right */}
+      <section className="card grid overflow-hidden lg:min-h-[26rem] lg:grid-cols-[minmax(0,1fr)_380px]" aria-label="Session">
         <VoiceAgent />
         <ScreenCapture />
-      </div>
+      </section>
 
       <section className="card overflow-hidden" aria-labelledby="recent-title">
         <div className="flex items-center justify-between px-5 py-4">
-          <h2 id="recent-title" className="text-[15px] font-semibold text-heading">
+          <h2 id="recent-title" className="text-section">
             Recent reports
           </h2>
-          <Link href="/reports" className="group inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline">
-            View all <span className="transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true">→</span>
+          <Link href="/reports" className="btn-link text-[13px]">
+            View all
           </Link>
         </div>
         {recent === null ? (
@@ -88,12 +88,11 @@ export default function DashboardPage() {
           </ul>
         ) : (
           <div className="fade-up border-t border-line">
-            <EmptyState title="No reports yet" body="Start a session and say “Hey Visual” — your first report will show up here." />
+            <EmptyState title="No reports yet" body="Reports you file by voice appear here." />
           </div>
         )}
       </section>
 
-      <Diagnostics />
       <CaptureStage />
     </div>
   );

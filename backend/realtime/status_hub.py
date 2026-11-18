@@ -21,13 +21,21 @@ from config import settings
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-EXPECTED_EXTENSION_VERSION = "1.7.0"
+EXPECTED_EXTENSION_VERSION = "1.8.0"
 
 FORWARDED = {
     "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",
     "transcription.result", "command.parsed", "screenshot.request", "screenshot.captured", "draft.ready", "error",
     "agent.say", "report.status",
 }
+
+
+def _ver(v: str) -> tuple[int, ...]:
+    out = []
+    for part in v.split(".")[:3]:
+        digits = "".join(c for c in part if c.isdigit())
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
 
 
 class StatusHub:
@@ -95,8 +103,9 @@ class StatusHub:
 
     def info(self) -> dict:
         versions = sorted(set(self._versions.values()))
+        old = [v for v in versions if _ver(v) < _ver(EXPECTED_EXTENSION_VERSION)]
         return {"connected": len(self._subs), "versions": versions, "expected_version": EXPECTED_EXTENSION_VERSION,
-                "outdated": bool(versions) and EXPECTED_EXTENSION_VERSION not in versions}
+                "outdated": bool(old), "outdated_versions": old}
 
     async def subscribe(self, ws: WebSocket) -> None:
         self._subs.add(ws)

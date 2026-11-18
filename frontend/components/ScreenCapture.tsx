@@ -20,14 +20,18 @@ export default function ScreenCapture() {
   }, [screen.stream]);
 
   return (
-    <section className="card overflow-hidden" aria-labelledby="share-title" data-testid="shared-tab">
+    <section
+      // phones, before a session: nothing to preview yet, so don't push the reports down
+      className={`${a.running ? "flex" : "hidden lg:flex"} min-w-0 flex-col border-t border-line bg-subtle/50 lg:border-t-0 lg:border-l`}
+      aria-labelledby="share-title"
+      data-testid="shared-tab"
+    >
       <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <h2 id="share-title" className="text-[15px] font-semibold text-heading">
-          Shared tab
+        <h2 id="share-title" className="text-section">
+          Tab preview
         </h2>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-muted" data-testid="share-status">
           <span className="relative grid h-2 w-2" aria-hidden="true">
-            {screen.isSharing ? <span className="absolute inset-0 animate-ping rounded-full bg-success-solid/50" /> : null}
             <span className={`relative h-2 w-2 rounded-full transition-colors duration-300 ${screen.isSharing ? "bg-success-solid" : "bg-line-strong"}`} />
           </span>
           <span key={screen.isSharing ? "on" : screen.status} className="fade-up">
@@ -36,17 +40,26 @@ export default function ScreenCapture() {
         </span>
       </div>
 
-      <div className="relative mx-5 aspect-video overflow-hidden rounded-lg bg-stage">
+      <div
+        className={`relative mx-5 overflow-hidden rounded-lg ${
+          screen.isSharing
+            ? "aspect-video bg-stage"
+            : // idle: the placeholder fills the column instead of leaving a grey gap under it
+              `min-h-[11rem] flex-1 border border-dashed border-line-strong bg-surface ${a.running ? "" : "mb-5"}`
+        }`}
+      >
         {screen.isSharing ? (
           <video ref={videoRef} muted playsInline className="fade-in h-full w-full object-contain" aria-label="Live preview of the shared tab" />
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
             <div className="fade-up">
-              <Monitor size={22} className="float mx-auto text-zinc-500" />
-              <p className="mt-2 text-[13px] text-zinc-400">
+              <Monitor size={20} className="mx-auto text-faint" />
+              <p className="mx-auto mt-2 max-w-[15rem] text-[13px] text-faint">
                 {!secure || !screen.supported
                   ? "Screen sharing needs the secure version of this page in Chrome, Edge or Firefox."
-                  : "Nothing shared. Jarvis only captures when you ask it to."}
+                  : a.running
+                    ? "Not sharing. Share a tab so Jarvis can capture it."
+                    : "The tab you share appears here."}
               </p>
             </div>
           </div>
@@ -60,6 +73,7 @@ export default function ScreenCapture() {
       ) : null}
       {screen.error ? <p className="mx-5 mt-2 text-[13px] text-warn">{screen.error}</p> : null}
 
+      {screen.isSharing || a.running ? (
       <div className="flex flex-wrap gap-2 px-5 pt-3 pb-4">
         {screen.isSharing ? (
           <>
@@ -72,12 +86,15 @@ export default function ScreenCapture() {
               Stop sharing
             </button>
           </>
-        ) : (
+        ) : a.running ? (
+          // mid-session (sharing was stopped, or you want a different tab): pick one again here.
+          // Before a session, Start session does this — one button, not three.
           <button className="btn-secondary btn-sm" onClick={() => void a.shareScreen()} disabled={!screen.supported || !secure}>
-            <Monitor size={14} /> Share tab
+            <Monitor size={14} /> Share a tab
           </button>
-        )}
+        ) : null}
       </div>
+      ) : null}
 
       {lastShot ? (
         <a

@@ -8,6 +8,8 @@ export interface OverlayInfo {
   versions: string[];
   expected_version: string;
   outdated: boolean;
+  /** versions of connected copies older than expected_version (one per browser that needs updating) */
+  outdated_versions?: string[];
 }
 
 /** Is the on-page assistant (browser extension) connected, and is it the current version? */

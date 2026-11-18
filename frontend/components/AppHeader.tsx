@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
-import AgentStatus from "./AgentStatus";
+import { STATE_META } from "./AgentStatus";
 import { useSlidingThumb } from "./motion";
 
 const NAV = [
@@ -13,48 +13,61 @@ const NAV = [
 ];
 const LOGO = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/oeti-logo.png`;
 
+/** One glanceable answer to "is Jarvis on, and what is it doing?" — visible on every page. */
+function StatusPill() {
+  const a = useAgent();
+  const meta = STATE_META[a.agentState] ?? STATE_META.IDLE;
+  let label = "Not running";
+  let tone = "bg-line-strong";
+  if (a.running) {
+    if (a.socketStatus !== "connected") {
+      label = a.socketStatus === "reconnecting" ? "Reconnecting" : "Connecting";
+      tone = "bg-warn-solid";
+    } else if (a.agentState === "ERROR") {
+      label = "Needs attention";
+      tone = "bg-danger-solid";
+    } else {
+      label = a.agentState === "WAITING_FOR_WAKE_WORD" ? (a.wake.enabled ? "Listening" : "Ready") : meta.label;
+      tone = meta.busy ? "bg-accent" : a.agentState === "AWAITING_CONFIRMATION" ? "bg-warn-solid" : "bg-success-solid";
+    }
+  }
+  return (
+    <Link
+      href="/dashboard"
+      className="ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg sm:px-3"
+      data-testid="header-session"
+      aria-label={`Jarvis: ${label}`}
+    >
+      <span className={`h-2 w-2 rounded-full transition-colors duration-300 ${tone}`} aria-hidden="true" />
+      {/* phones: the dot alone (the label is in aria-label), so the bar never overflows */}
+      <span className="hidden max-w-[11rem] truncate sm:inline">{label}</span>
+    </Link>
+  );
+}
+
 export default function AppHeader() {
   const pathname = usePathname();
-  const agent = useAgent();
-  const onDashboard = pathname === "/dashboard";
   const nav = useSlidingThumb<HTMLElement>('[aria-current="page"]', pathname);
-  // condense the bar once the page scrolls, so content gets the room back
-  const [condensed, setCondensed] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const on = () => setCondensed(window.scrollY > 24);
+    const on = () => setScrolled(window.scrollY > 8);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
     <header
-      className="app-header sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur-md transition-shadow duration-300"
-      data-condensed={condensed ? "1" : "0"}
+      className="app-header sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md transition-shadow duration-300"
+      data-condensed={scrolled ? "1" : "0"}
     >
-      {/* thin lime rule echoes the logo's outer ring */}
-      <div className="h-[3px] bg-brand-lime" aria-hidden="true" />
-      <div
-        className={`bar mx-auto flex max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6 ${condensed ? "h-[58px]" : "h-[64px] sm:h-[72px]"}`}
-      >
-        <Link href="/dashboard" className="group flex shrink-0 items-center gap-3">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-8 sm:px-6">
+        <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5" aria-label="Jarvis home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={LOGO}
-            alt="Open Eyes Technologies"
-            width={52}
-            height={52}
-            className={`logo transition-transform duration-500 group-hover:rotate-[-8deg] ${
-              condensed ? "h-10 w-10" : "h-11 w-11 sm:h-[52px] sm:w-[52px]"
-            }`}
-            data-testid="brand-logo"
-          />
-          <span className="hidden leading-tight sm:block">
-            <span className="block text-[15px] font-semibold tracking-tight text-heading">Voice-to-Visual Agent</span>
-            <span className="block text-xs text-muted">Open Eyes Technologies</span>
-          </span>
+          <img src={LOGO} alt="" width={28} height={28} className="h-7 w-7" data-testid="brand-logo" />
+          <span className="text-[16px] font-semibold tracking-[-0.01em] text-heading">Jarvis</span>
         </Link>
         <nav className="relative flex gap-1" aria-label="Main" ref={nav.ref}>
-          <span className="slider-thumb bg-accent-soft" style={nav.style} aria-hidden="true" />
+          <span className="slider-thumb bg-subtle" style={nav.style} aria-hidden="true" />
           {NAV.map((n) => {
             const active = pathname === n.href || pathname.startsWith(n.href + "/");
             return (
@@ -62,8 +75,8 @@ export default function AppHeader() {
                 key={n.href}
                 href={n.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative z-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-300 ${
-                  active ? "text-heading" : "text-muted hover:bg-subtle hover:text-heading"
+                className={`relative z-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
+                  active ? "text-heading" : "text-faint hover:text-fg"
                 }`}
               >
                 {n.label}
@@ -71,16 +84,7 @@ export default function AppHeader() {
             );
           })}
         </nav>
-        {/* The only Start button lives on the Capture page; elsewhere we just show the live session. */}
-        {agent.running && !onDashboard ? (
-          <Link
-            href="/dashboard"
-            className="fade-up ml-auto rounded-md px-2 py-1 transition-colors hover:bg-subtle"
-            data-testid="header-session"
-          >
-            <AgentStatus state={agent.agentState} />
-          </Link>
-        ) : null}
+        <StatusPill />
       </div>
     </header>
   );

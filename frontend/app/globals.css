@@ -8,30 +8,31 @@
  */
 :root {
   color-scheme: light;
-  --canvas: #f5f5f5; /* OE-Light Gray */
+  /* neutrals: cool greys with clear steps, so surfaces, borders and three text levels read apart */
+  --canvas: #f3f4f6;
   --surface: #ffffff;
-  --subtle: #f5f5f5;
-  --line: #e8e8e8; /* OE-Silver */
-  --line-strong: #d5d5d5;
-  --fg: #1a1a1a; /* OE-Black */
-  --heading: #0a3d62; /* OE-Deep Blue */
-  --muted: #333333; /* OE-Charcoal */
-  --faint: #666666;
+  --subtle: #f6f7f9;
+  --line: #e2e5e9;
+  --line-strong: #cdd2d8;
+  --fg: #16191d; /* body text */
+  --heading: #0e1116; /* headings: near-black; brand blue is kept for actions */
+  --muted: #4b525c; /* secondary text, 8:1 */
+  --faint: #626a75; /* meta text, 5.4:1 on white, 5:1 on canvas */
   --ink: #0a3d62; /* deep blue: chat bubbles, selected tabs, orb */
   --ink-hover: #0d4c7a;
   --ink-fg: #ffffff;
   --primary: #1557a6; /* logo blue: primary buttons + text links */
   --primary-hover: #0a3d62;
   --primary-fg: #ffffff;
-  --secondary: #e8e8e8;
-  --secondary-hover: #d5d5d5;
-  --secondary-active: #c5c5c5;
+  --secondary: #ffffff; /* outlined secondary buttons: white + border, never a grey blob */
+  --secondary-hover: #f3f4f6;
+  --secondary-active: #e9ebee;
   --brand-lime: #aecb06; /* logo ring — decorative only */
   --accent: #4a90e2; /* OE-Sky Blue */
   --accent-hover: #3a7dc1;
   --accent-soft: #eaf2fc;
   --accent-fg: #ffffff;
-  --success: #1e8449;
+  --success: #18703d; /* 5.3:1 on success-soft (was 4.3) */
   --success-solid: #27ae60;
   --success-soft: #eaf7ef;
   --warn: #a6550d; /* darkened from #b35c0e: 4.8:1 on warn-soft (was 4.3) */
@@ -41,9 +42,9 @@
   --danger-solid: #e74c3c;
   --danger-soft: #fdedeb;
   --stage: #0a1f33;
-  --shadow: 0 2px 4px rgb(10 61 98 / 0.08); /* elevation 1 */
-  --shadow-hover: 0 4px 8px rgb(10 61 98 / 0.12); /* elevation 2 */
-  --shadow-pop: 0 8px 16px rgb(10 61 98 / 0.15); /* elevation 3 */
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.05); /* elevation 1: cards */
+  --shadow-hover: 0 4px 10px -2px rgb(16 24 40 / 0.1), 0 2px 4px -2px rgb(16 24 40 / 0.06); /* elevation 2 */
+  --shadow-pop: 0 12px 24px -6px rgb(16 24 40 / 0.16), 0 4px 8px -4px rgb(16 24 40 / 0.08); /* elevation 3 */
   /* motion: one easing family, three speeds */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -71,9 +72,9 @@
     --primary: #4a90e2;
     --primary-hover: #6aa7ec;
     --primary-fg: #0b1622;
-    --secondary: #1f3448;
-    --secondary-hover: #2c445b;
-    --secondary-active: #36506a;
+    --secondary: #102030;
+    --secondary-hover: #16293b;
+    --secondary-active: #1f3448;
     --accent: #4a90e2;
     --accent-hover: #6aa7ec;
     --accent-soft: #11304f;
@@ -154,7 +155,7 @@ body {
 
 /* Buttons: 6px radius, 14px/600, 12px 24px padding (brand spec) */
 @utility btn {
-  @apply inline-flex h-11 items-center justify-center gap-2 rounded-md px-6 text-sm font-semibold whitespace-nowrap
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap
     disabled:cursor-not-allowed disabled:opacity-50;
   transition:
     background-color var(--dur) var(--ease-out),
@@ -172,7 +173,8 @@ body {
   }
 }
 @utility btn-secondary {
-  @apply btn bg-secondary text-fg hover:bg-secondary-hover active:bg-secondary-active;
+  @apply btn border border-line-strong bg-secondary text-fg hover:bg-secondary-hover active:bg-secondary-active;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
 }
 @utility btn-danger {
   @apply btn bg-danger-soft text-danger hover:bg-danger hover:text-white;
@@ -182,7 +184,24 @@ body {
 }
 /* compact size for dense rows (same type size) */
 @utility btn-sm {
-  @apply h-8 px-3 text-[13px];
+  @apply h-8 rounded-md px-3 text-[13px];
+}
+@utility btn-lg {
+  @apply h-11 px-5 text-[15px];
+}
+
+/* type scale: 26 / 18 / 15 / 14 / 12 — size and weight carry the hierarchy, not colour */
+@utility text-page {
+  @apply text-[26px] leading-tight font-semibold tracking-[-0.02em] text-heading;
+}
+@utility text-title {
+  @apply text-lg leading-snug font-semibold tracking-[-0.01em] text-heading;
+}
+@utility text-section {
+  @apply text-[15px] font-semibold text-heading;
+}
+@utility text-eyebrow {
+  @apply text-xs font-medium tracking-wide text-faint uppercase;
 }
 /* brand "text button": link-style action */
 @utility btn-link {
@@ -309,26 +328,20 @@ body {
 @keyframes attention { 0%, 100% { box-shadow: 0 0 0 0 rgb(74 144 226 / 0); } 50% { box-shadow: 0 0 0 6px rgb(74 144 226 / 0.18); } }
 
 /* page entrance: each direct child rises in sequence */
-.page-enter > * {
-  animation: rise var(--dur-slow) var(--ease-out) both;
+.page-enter {
+  animation: fade-in var(--dur) var(--ease-out) both;
 }
-.page-enter > *:nth-child(2) { animation-delay: 50ms; }
-.page-enter > *:nth-child(3) { animation-delay: 100ms; }
-.page-enter > *:nth-child(4) { animation-delay: 150ms; }
-.page-enter > *:nth-child(5) { animation-delay: 200ms; }
-.page-enter > *:nth-child(n + 6) { animation-delay: 250ms; }
 
 /* list stagger: set --i on each item */
 .stagger > * {
-  animation: rise var(--dur-slow) var(--ease-out) both;
-  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+  animation: fade-in var(--dur) var(--ease-out) both;
 }
 
 .pop { animation: pop var(--dur-slow) var(--ease-spring) both; }
 .slide-in-right { animation: slide-in-right var(--dur) var(--ease-out) both; }
 .slide-in-left { animation: slide-in-left var(--dur) var(--ease-out) both; }
 .toast-in { animation: toast-in var(--dur-slow) var(--ease-spring) both; }
-.attention { animation: attention 2s ease-in-out 3; }
+.attention { animation: none; }
 
 /* one-shot ring that radiates from a just-completed check */
 .ring-burst { position: relative; }
@@ -407,7 +420,7 @@ details.collapsible[open]::details-content { block-size: auto; }
 
 /* interactive rows lift their thumbnail on hover */
 .row-interactive .row-thumb { transition: transform var(--dur-slow) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
-.row-interactive:hover .row-thumb { transform: scale(1.06); box-shadow: var(--shadow-hover); }
+.row-interactive:hover .row-thumb { box-shadow: var(--shadow-hover); }
 
 /* live mic level ring around the orb (driven by --level 0..1) */
 .orb-level {
@@ -452,7 +465,7 @@ details.collapsible[open]::details-content { block-size: auto; }
 .fade-in { animation: fade-in var(--dur-slow) var(--ease-out) both; }
 /* idle float for empty-state glyphs */
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.float { animation: float 3.2s ease-in-out infinite; }
+.float { animation: none; }
 
 /* chat screenshot message */
 .shot-msg { box-shadow: var(--shadow); }

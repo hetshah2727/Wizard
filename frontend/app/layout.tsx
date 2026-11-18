@@ -11,7 +11,7 @@ import Toasts from "@/components/Toasts";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Voice-to-Visual Agent",
+  title: "Jarvis · Voice bug reports",
   description: "Describe a UI bug out loud and get an annotated screenshot and a structured report.",
   other: { "vva-app": "1" }, // tells the overlay extension not to dock on the agent app itself
 };
