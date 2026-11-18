@@ -29,7 +29,7 @@ function broadcast(msg) {
 
 async function injectInto(tabId) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["pencil.js", "content.js"] });
     if (last) chrome.tabs.sendMessage(tabId, last).catch(() => {});
     return true;
   } catch {
@@ -115,12 +115,31 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendResponse({ ok: true, base });
     });
     return true; // async response
+  } else if (msg.type === "vva.image") {
+    // Report images for the on-page chat. Fetched here (not in the page) so the page's CSP
+    // can't block them; only the two report image routes are allowed.
+    fetchImage(String(msg.path || "")).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e && e.message || e) }));
+    return true; // async response
   } else if (msg.type === "vva.inject") {
     injectInto(msg.tabId).then((ok) => sendResponse({ ok }));
     return true; // async response
   }
   return false;
 });
+
+const IMAGE_PATH = /^\/api\/reports\/[A-Za-z0-9-]{8,64}\/(original|annotated)(\?v=\d+)?$/;
+
+async function fetchImage(path) {
+  await ready;
+  if (!IMAGE_PATH.test(path)) return { ok: false, error: "bad path" };
+  const url = base.replace(/\/$/, "") + path;
+  const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+  if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { ok: true, mime: res.headers.get("content-type") || "image/png", b64: btoa(bin) };
+}
 
 // Service workers can be suspended while the backend is down; alarms wake us up to retry.
 chrome.alarms.create("vva-keepalive", { periodInMinutes: 0.5 });

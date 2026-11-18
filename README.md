@@ -67,7 +67,12 @@ save (REST PUT) ─────────────────────�
   - Six annotation types: circle, rectangle, arrow, comment callout, highlight region and numbered marker.
   - Each annotation gets a numbered label and a comment callout, with collision-aware label placement.
   - Line widths and font sizes scale with the screenshot resolution.
+  - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` / `extension/pencil.js` mirror `backend/annotation/pencil.py` exactly.
   - The original image is never modified.
+- **Screenshot in the conversation.**
+  - After each capture, the annotated screenshot appears in the chat (in the app and in the on-page panel) next to what you said and each annotation's comment.
+  - The pencil stroke is traced over the captured frame first, then the baked copy fades in.
+  - **Preview** opens a full-size view (with an original/annotated toggle); **Download** saves the PNG.
 - **Annotation editor** (HTML canvas):
   - select, move, resize (8 handles), draw new boxes, nudge with the arrow keys and delete;
   - edit each annotation's comment, type and colour;
@@ -190,7 +195,7 @@ The logo appears docked on the right edge of every page while the agent is runni
 - a spinner while it transcribes and finds the element;
 - your transcript and the result ("Marked 1 element ✓").
 
-The logo hides itself at the moment the screenshot is taken, so it never appears in your reports. It is read-only: it receives status from `ws://localhost:8000/ws/status`, and it never captures audio or touches the page's content. After changing the extension's code, click its reload ↻ button on the extensions page.
+The logo hides itself at the moment the screenshot is taken, so it never appears in your reports. Once the frame has been grabbed, it plays a Snipping-Tool-style capture animation (dim, selection, shutter flash) on its own overlay layer above the tab; the page itself is never modified, and the overlay hides again whenever a new frame is about to be grabbed. It is read-only: it receives status from `ws://localhost:8000/ws/status`, and it never captures audio or touches the page's content. After changing the extension's code, click its reload ↻ button on the extensions page.
 
 ### Talking with the agent (Groq)
 

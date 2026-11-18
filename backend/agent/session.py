@@ -638,7 +638,11 @@ class AgentSession:
         try:
             await self.send(ev("screenshot.request", request_id=request_id, utterance_id=uid,
                                timeout_seconds=SCREENSHOT_TIMEOUT_S))
-            return await asyncio.wait_for(fut, timeout=SCREENSHOT_TIMEOUT_S)
+            shot = await asyncio.wait_for(fut, timeout=SCREENSHOT_TIMEOUT_S)
+            # the frame is already grabbed: the on-page overlay can now play its capture animation
+            await self.send(ev("screenshot.captured", request_id=request_id, utterance_id=uid,
+                               width=shot.image.width, height=shot.image.height))
+            return shot
         except asyncio.TimeoutError as exc:
             raise AgentError("screenshot_timeout", "The browser did not deliver a screenshot in time.") from exc
         finally:

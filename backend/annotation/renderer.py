@@ -13,12 +13,11 @@ from dataclasses import dataclass
 from PIL import Image, ImageDraw
 
 from annotation.callouts import PlacedLabel, draw_callout, get_font, place_label, wrap_text
+from annotation.pencil import box_strokes, draw_pencil, line_stroke, loop_stroke, seed_for
 from annotation.shapes import (
     draw_arrow,
-    draw_circle,
     draw_highlight,
     draw_marker,
-    draw_rectangle,
     edge_point_towards,
     hex_to_rgb,
 )
@@ -67,12 +66,14 @@ def render_annotations(original_png: bytes, annotations: list[RenderAnnotation])
         box = (a.x1, a.y1, a.x2, a.y2)
         kind = a.annotation_type if a.annotation_type in VALID_TYPES else "rectangle"
 
-        if kind == "rectangle":
-            draw_rectangle(draw, box, color, stroke)
-        elif kind == "circle":
-            draw_circle(draw, box, color, stroke, (W, H))
+        seed = seed_for(a.x1, a.y1, a.x2, a.y2, idx)
+        # circles and boxes are drawn as coloured pencil, baked into the screenshot copy
+        if kind == "circle":
+            draw_pencil(overlay, [loop_stroke(box, stroke, seed)], color, stroke, seed)
+        elif kind == "rectangle":
+            draw_pencil(overlay, box_strokes(box, stroke, seed), color, stroke, seed)
         elif kind == "highlight":
-            draw_rectangle(draw, box, color, max(2, stroke - 1))
+            draw_pencil(overlay, box_strokes(box, max(2, stroke - 1), seed), color, max(2, stroke - 1), seed, 0.8)
         elif kind == "callout":
             draw.rectangle(box, outline=color + (200,), width=max(2, stroke - 1))
 
@@ -101,7 +102,8 @@ def render_annotations(original_png: bytes, annotations: list[RenderAnnotation])
             start = edge_point_towards((label.x1, label.y1, label.x2, label.y2), ((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2))
             end = edge_point_towards(label_box, label_center)
             if abs(start[0] - end[0]) + abs(start[1] - end[1]) > gap * 1.5:
-                draw.line((*start, *end), fill=color + (220,), width=max(2, stroke // 2))
+                leader_w = max(2, stroke - 1)
+                draw_pencil(overlay, [line_stroke(start, end, seed ^ 0x5bd1e995)], color, leader_w, seed, 0.85)
 
         draw_callout(draw, label, lines, font, color, padding, line_h, title=title_lines[0], title_font=title_font)
 

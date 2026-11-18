@@ -132,6 +132,7 @@ def ev(type_: str, **payload: Any) -> dict:
     transcription.result   {utterance_id, text, language, duration, processing_seconds}
     command.parsed         {utterance_id, command}
     screenshot.request     {request_id, utterance_id, timeout_seconds}
+    screenshot.captured    {request_id, utterance_id, width, height}   frame received (overlay plays capture animation)
     analysis.result        {request_id, status, message, elements, candidates, provider, model}
     draft.ready            {report, appended, analysis}
     draft.discarded        {report_id}

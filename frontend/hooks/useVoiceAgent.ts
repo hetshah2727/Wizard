@@ -11,6 +11,7 @@ import type {
   Report,
   ServerEvent,
 } from "@/lib/types";
+import type { ChatShot } from "@/components/ScreenshotMessage";
 import { api, stripAnnotation } from "@/services/api";
 import { AgentSocket, type SocketStatus } from "@/services/websocket";
 import { useAgentVoice } from "./useAgentVoice";
@@ -47,6 +48,8 @@ export interface ChatTurn {
   text: string;
   at: number;
   meta?: string;
+  /** an annotated screenshot shown as a visual message */
+  shot?: ChatShot;
 }
 
 export interface LogEntry {
@@ -104,9 +107,9 @@ export function useVoiceAgent() {
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
-  const addChat = useCallback((role: ChatTurn["role"], text: string, meta?: string) => {
-    if (!text.trim()) return;
-    setChat((c) => [...c, { id: ++chatId.current, role, text, meta, at: Date.now() }].slice(-30));
+  const addChat = useCallback((role: ChatTurn["role"], text: string, meta?: string, shot?: ChatShot) => {
+    if (!text.trim() && !shot) return;
+    setChat((c) => [...c, { id: ++chatId.current, role, text, meta, shot, at: Date.now() }].slice(-30));
   }, []);
 
   const addLog = useCallback((text: string) => {
@@ -324,6 +327,17 @@ export function useVoiceAgent() {
         case "draft.ready":
           applyDraft(e.report);
           setAnalysis(e.analysis);
+          // the annotated copy goes into the conversation as a visual message
+          addChat("agent", "", undefined, {
+            reportId: e.report.id,
+            title: e.report.title,
+            transcription: e.report.transcription,
+            width: e.report.image_width,
+            height: e.report.image_height,
+            originalUrl: e.report.original_url,
+            annotatedUrl: e.report.annotated_url,
+            annotations: e.report.annotations,
+          });
           if (e.analysis && e.analysis.status !== "success") toast("warning", e.analysis.message);
           addLog(
             `${e.appended ? "Annotation added to" : "Draft"} ${e.report.id.slice(0, 8)} — ${e.report.annotations.length} annotation(s)`,

@@ -453,3 +453,17 @@ details.collapsible[open]::details-content { block-size: auto; }
 /* idle float for empty-state glyphs */
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .float { animation: float 3.2s ease-in-out infinite; }
+
+/* chat screenshot message: shutter flash, then a coloured-pencil stroke traced over the captured copy */
+@keyframes snip-flash { from { opacity: 0.85; } to { opacity: 0; } }
+.snip-flash { animation: snip-flash 420ms var(--ease-out) both; }
+@keyframes pencil-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.pencil-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.92;
+  animation-name: pencil-draw;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  animation-fill-mode: forwards;
+}
+.shot-msg { box-shadow: var(--shadow); }

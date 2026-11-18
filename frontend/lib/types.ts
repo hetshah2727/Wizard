@@ -161,6 +161,7 @@ export type ServerEvent =
     }
   | { type: "command.parsed"; utterance_id: string; command: ParsedCommand }
   | { type: "screenshot.request"; request_id: string; utterance_id: string; timeout_seconds: number }
+  | { type: "screenshot.captured"; request_id: string; utterance_id: string; width: number; height: number }
   | { type: "draft.ready"; report: Report; appended: boolean; analysis: Analysis | null }
   | { type: "draft.discarded"; report_id: string }
   | { type: "report.save_requested"; report_id: string }

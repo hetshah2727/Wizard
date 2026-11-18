@@ -2,7 +2,9 @@
 
 The extension shows an agent logo docked on the side of the page being
 captured. It subscribes to /ws/status and receives a small subset of agent
-events (state, wake/speech activity, transcript) — never audio or images.
+events (state, wake/speech activity, transcript) — never audio. For a new
+draft it gets the report's image URLs (not the image bytes) plus the annotation
+boxes, so its chat panel can show the annotated screenshot.
 """
 
 from __future__ import annotations
@@ -19,11 +21,11 @@ from config import settings
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-EXPECTED_EXTENSION_VERSION = "1.4.0"
+EXPECTED_EXTENSION_VERSION = "1.5.0"
 
 FORWARDED = {
     "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",
-    "transcription.result", "screenshot.request", "draft.ready", "error", "agent.say",
+    "transcription.result", "screenshot.request", "screenshot.captured", "draft.ready", "error", "agent.say",
 }
 
 
@@ -38,10 +40,17 @@ class StatusHub:
         t = event.get("type")
         if t not in FORWARDED:
             return None
-        if t == "draft.ready":  # don't push the full report
+        if t == "draft.ready":  # a slim view of the report: enough for the chat's screenshot message
             r = event.get("report", {})
-            return {"type": t, "annotations": len(r.get("annotations", [])), "title": r.get("title", ""),
-                    "analysis_status": (event.get("analysis") or {}).get("status")}
+            anns = r.get("annotations", [])
+            return {"type": t, "annotations": len(anns), "title": r.get("title", ""),
+                    "analysis_status": (event.get("analysis") or {}).get("status"),
+                    "appended": bool(event.get("appended")),
+                    "report_id": r.get("id"), "transcription": r.get("transcription", ""),
+                    "width": r.get("image_width"), "height": r.get("image_height"),
+                    "original_url": r.get("original_url", ""), "annotated_url": r.get("annotated_url", ""),
+                    "marks": [{k: a.get(k) for k in ("x1", "y1", "x2", "y2", "annotation_type", "color",
+                                                       "comment", "element_name")} for a in anns[:12]]}
         if t == "transcription.result":
             return {"type": t, "text": event.get("text", "")}
         if t == "agent.say":

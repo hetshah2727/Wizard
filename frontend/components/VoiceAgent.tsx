@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
 import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
 import { Orb, STATE_META, StepProgress } from "./AgentStatus";
+import ScreenshotMessage from "./ScreenshotMessage";
 import { Alert, Mic, Play, Refresh, Send, Settings, Stop, X } from "./icons";
 import { useHotkey } from "./motion";
 
@@ -144,18 +145,24 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
       </div>
     );
   return (
-    <div className="max-h-72 space-y-2 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
-      {chat.map((t) => (
-        <div key={t.id} className={`flex ${t.role === "user" ? "slide-in-right justify-end" : "slide-in-left justify-start"}`}>
-          <div
-            className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
-              t.role === "user" ? "rounded-br-md bg-ink text-ink-fg" : "rounded-bl-md bg-subtle text-fg"
-            }`}
-          >
-            {t.text}
+    <div className="max-h-[32rem] space-y-2 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
+      {chat.map((t) =>
+        t.shot ? (
+          <div key={t.id} className="flex justify-start">
+            <ScreenshotMessage shot={t.shot} animate={Date.now() - t.at < 8000} />
           </div>
-        </div>
-      ))}
+        ) : (
+          <div key={t.id} className={`flex ${t.role === "user" ? "slide-in-right justify-end" : "slide-in-left justify-start"}`}>
+            <div
+              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
+                t.role === "user" ? "rounded-br-md bg-ink text-ink-fg" : "rounded-bl-md bg-subtle text-fg"
+              }`}
+            >
+              {t.text}
+            </div>
+          </div>
+        ),
+      )}
       {thinking ? (
         <div className="slide-in-left flex justify-start" data-testid="typing">
           <div className="typing rounded-2xl rounded-bl-md bg-subtle px-3.5 py-2.5 text-faint" aria-label="Jarvis is working">
