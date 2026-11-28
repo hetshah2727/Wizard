@@ -207,7 +207,7 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 **Check that it works**
 
 - Click the Wizard pen icon: *Wizard* should say **Connected** (the backend must be running).
-- In the app, step 1 *Add the Wizard pen* shows **✓ Installed · v2.0.0**.
+- In the app, step 1 *Add the Wizard pen* shows **✓ Installed · v2.1.0**.
 - Settings → *System status* → *Wizard pen* shows the version and *connected*.
 
 **Backend address.** The pen connects to `http://localhost:8000` by default. If your backend runs somewhere else, open the pen's popup → **Wizard address**, enter it and click **Save**.
@@ -296,6 +296,59 @@ The transcript engine already recognises "Hey Wizard" with no training. To also 
 2. Download the `.onnx` file and set `WAKE_WORD_MODELS=C:/models/hey_wizard.onnx` and `WAKE_WORD_ENGINES=openwakeword,transcript`.
 3. To use only the neural engine, set `WAKE_WORD_ENGINES=openwakeword`.
 
+## Deploy for free (Oracle Cloud Always Free)
+
+Wizard runs speech recognition on its own server, so it needs more than most free plans give (about 2 GB of RAM, WebSockets, HTTPS). Oracle Cloud's **Always Free** tier fits: an ARM server with up to 4 CPUs and 24 GB of RAM that stays on and keeps its disk. Everything below is free; Oracle asks for a card only to verify you (Always Free resources are not charged). Free-tier limits change from time to time, so check Oracle's page when you sign up.
+
+**What you get:** one HTTPS address such as `https://wizard-129-146-10-20.sslip.io` (free, no domain to buy), the app and backend behind it, a login password, automatic restarts, and reports kept on the server's disk.
+
+### 1. Create the server (in Oracle's website, about 10 minutes)
+
+1. Sign up at <https://www.oracle.com/cloud/free/>. Pick a **home region** near you (it can't be changed later).
+2. Open **Compute → Instances → Create instance**:
+   - **Image:** *Canonical Ubuntu* **22.04** (not 24.04: the speech packages need Python 3.10).
+   - **Shape:** *Ampere* → **VM.Standard.A1.Flex**, 2–4 OCPUs and 12–24 GB memory (marked *Always Free-eligible*).
+   - **Networking:** keep *Assign a public IPv4 address* on.
+   - **SSH keys:** *Generate a key pair for me* and **download the private key** (you need it to log in).
+   - Click **Create**. If it says *Out of capacity*, try another *availability domain* or try again later; ARM capacity comes and goes. (The tiny *VM.Standard.E2.1.Micro* also works for testing; there, set `STT_PROVIDER=groq` and `WHISPER_MODEL=base` in `.env`.)
+3. Open ports 80 and 443 in Oracle's network: on the instance page click the **subnet** → its **Security List** → **Add Ingress Rules**, twice: source `0.0.0.0/0`, protocol TCP, destination port `80`, then the same for `443`.
+4. Note the instance's **Public IP address**.
+
+### 2. Install Wizard (one command)
+
+From your PC (PowerShell has `ssh` built in):
+
+```powershell
+ssh -i C:\path\to\ssh-key.key ubuntu@YOUR_PUBLIC_IP
+```
+
+Then, on the server:
+
+```bash
+git clone https://github.com/hetshah2727/Wizard.git ~/Wizard
+cd ~/Wizard
+bash deploy/oracle/setup.sh
+```
+
+The script ([`deploy/oracle/setup.sh`](deploy/oracle/setup.sh)) installs Python, Node.js and nginx, builds the backend and frontend, runs both as services that start on boot and restart if they crash, opens the server's firewall, and gets a free HTTPS certificate from Let's Encrypt. It asks for your **Gemini** and **Groq** API keys (both have free tiers; press Enter to skip one) and stores them only in `~/Wizard/.env` on the server. The first start downloads the speech models, which takes a few minutes.
+
+At the end it prints your address and a generated **password**. Save the password: it protects your Wizard, because anyone with the address could otherwise use your API keys and see your reports.
+
+To use your own domain instead, point its DNS **A record** at the server's IP and run `bash deploy/oracle/setup.sh your.domain you@example.com`.
+
+### 3. Use it
+
+1. Open the printed address in Chrome, enter the password, and press **Start session**.
+2. Wizard pen: download it from the start screen (or `https://YOUR_ADDRESS/wizard-pen.zip`) and install it as in [step 5](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install). In its popup → **Wizard address**, enter `https://YOUR_ADDRESS` and, as **Access key**, the same password, then **Save**.
+
+### Keeping it running
+
+- **Update** to the latest code on GitHub: `bash ~/Wizard/deploy/oracle/update.sh`
+- **Logs:** `journalctl -u wizard-backend -f` (or `wizard-frontend`); **restart:** `sudo systemctl restart wizard-backend wizard-frontend`
+- **Change the password:** edit `ACCESS_PASSWORD` in `~/Wizard/.env`, restart, and update the pen's access key.
+- **Back up reports:** they live in `~/Wizard/storage` (SQLite database and screenshots); copy that folder, e.g. `scp -r -i key ubuntu@IP:~/Wizard/storage .`
+- **Sign out** is in the app's Settings.
+
 ## API
 
 | Method | Path | Purpose |
@@ -350,6 +403,7 @@ extension/                Wizard pen (Chrome MV3): draws the pencil marks on the
   content.js              the pencil: animated stylus, marks and comments on a click-through layer
   pencil.js               hand-drawn stroke geometry (mirror of backend/annotation/pencil.py)
   popup.html / popup.js   status, "Add pen to this tab", backend address
+deploy/oracle/            setup.sh (one-command server install) · update.sh · nginx + systemd templates
 storage/                  SQLite DB, screenshots, downloaded models (git-ignored)
 ```
 
@@ -396,6 +450,6 @@ The backend suite covers:
   - Sharing must be started by a click, and the browser shows its own "sharing" indicator.
   - Cursor position inside the shared tab isn't available to the page. With `cursor: "always"`, the pointer is visible in the frame, and Gemini is told to use it for "this"/"here".
   - Firefox has no `ImageCapture`, so frames are taken from a `<video>` element instead (same resolution).
-- **Single-user, local deployment.** There is no authentication. Run the backend on `127.0.0.1`, as the scripts do. If you expose it on a network, add auth and HTTPS (browsers require HTTPS for mic and screen capture anywhere except `localhost`).
+- **One shared password, no user accounts.** Locally there is no login. When deployed, `ACCESS_PASSWORD` protects the app, its API and WebSockets, and the Wizard pen's feed; everyone who has it sees the same reports. Always deploy with HTTPS (browsers require it for the microphone and screen capture anywhere except `localhost`); the [deploy script](#deploy-for-free-oracle-cloud-always-free) sets this up.
 - **Database migrations.** Tables are created at startup with `create_all`. Add Alembic before changing the schema in production.
 - **OCR fallback.** It is optional, it can only find elements that have visible text labels, and its PaddleOCR install is large.

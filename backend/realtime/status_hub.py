@@ -20,7 +20,7 @@ from config import settings
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-EXPECTED_EXTENSION_VERSION = "2.0.0"
+EXPECTED_EXTENSION_VERSION = "2.1.0"
 
 FORWARDED = {
     "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",

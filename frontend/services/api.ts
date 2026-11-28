@@ -27,12 +27,22 @@ export class ApiError extends Error {
   }
 }
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+/** A deployed Wizard is password protected: send the user to the login page (once) and come back after. */
+function goToLogin() {
+  if (typeof window === "undefined" || window.location.pathname.startsWith(`${BASE_PATH}/login`)) return;
+  const next = window.location.pathname + window.location.search;
+  window.location.assign(`${BASE_PATH}/login?next=${encodeURIComponent(next)}`);
+}
+
 async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), init?.timeoutMs ?? 30_000);
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}${path}`, { ...init, signal: controller.signal });
+    // credentials: the login cookie also travels when the app and backend are on different ports/origins
+    res = await fetch(`${BACKEND_URL}${path}`, { credentials: "include", ...init, signal: controller.signal });
   } catch (err) {
     const msg = (err as Error).name === "AbortError" ? "Request timed out" : "Backend unreachable";
     throw new ApiError(`${msg} (${BACKEND_URL})`, 0);
@@ -47,6 +57,7 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
     } catch {
       /* not json */
     }
+    if (res.status === 401 && detail === "Login required") goToLogin();
     throw new ApiError(detail || `HTTP ${res.status}`, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -56,6 +67,14 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
 export type AnnotationPayload = Omit<Annotation, "id">;
 
 export const api = {
+  authStatus: () => request<{ required: boolean; authenticated: boolean }>("/api/auth/status"),
+  login: (password: string) =>
+    request<{ ok: boolean }>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    }),
+  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   health: () => request<Record<string, unknown>>("/api/health"),
   config: () => request<PublicConfig>("/api/config"),
   stats: () => request<ReportStats>("/api/reports/stats"),

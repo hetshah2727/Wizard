@@ -14,6 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from agent.runtime import registry
+from auth import AccessGuard
+from auth import router as auth_router
 from config import settings
 from database import SessionLocal, init_db
 from intelligence.vision_provider import get_provider, provider_status
@@ -46,14 +48,17 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
+# password check for /api and /ws when ACCESS_PASSWORD is set (added first, so CORS stays outermost)
+app.add_middleware(AccessGuard)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=False,
+    allow_origins=settings.cors_origin_list,  # explicit list (never "*"), so credentials are safe to allow
+    allow_credentials=True,  # the login cookie (ACCESS_PASSWORD) when app and backend are on different origins
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+app.include_router(auth_router)
 app.include_router(reports_router)
 app.include_router(agent_router)
 app.include_router(status_router)

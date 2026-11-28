@@ -134,7 +134,7 @@ export function secureUrl(): string | null {
 }
 
 /** The Wizard pen version that draws marks on the shared tab itself. */
-export const PEN_VERSION = "2.0.0";
+export const PEN_VERSION = "2.1.0";
 
 /**
  * True when this browser's Wizard pen (2.0+) is connected and draws the pencil marks on the shared

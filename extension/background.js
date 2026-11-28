@@ -6,9 +6,13 @@
 const DEFAULT_BASE = "http://localhost:8000";
 const VERSION = chrome.runtime.getManifest().version;
 let base = DEFAULT_BASE;
-const statusUrl = () => base.replace(/\/$/, "").replace(/^http/, "ws") + "/ws/status?v=" + VERSION;
-const ready = chrome.storage.local.get("baseUrl").then((r) => {
+let accessKey = ""; // the deployed Wizard's password (ACCESS_PASSWORD); empty for a local backend
+const statusUrl = () =>
+  base.replace(/\/$/, "").replace(/^http/, "ws") + "/ws/status?v=" + VERSION +
+  (accessKey ? "&key=" + encodeURIComponent(accessKey) : "");
+const ready = chrome.storage.local.get(["baseUrl", "accessKey"]).then((r) => {
   if (r && typeof r.baseUrl === "string" && r.baseUrl) base = r.baseUrl;
+  if (r && typeof r.accessKey === "string") accessKey = r.accessKey;
 });
 
 let ws = null;
@@ -100,7 +104,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     sendResponse(last);
   } else if (msg.type === "vva.status") {
     connect();
-    sendResponse({ connected, last, base, defaultBase: DEFAULT_BASE });
+    sendResponse({ connected, last, base, defaultBase: DEFAULT_BASE, hasKey: !!accessKey });
   } else if (msg.type === "vva.setBase") {
     const next = String(msg.base || "").trim().replace(/\/$/, "") || DEFAULT_BASE;
     if (!/^https?:\/\//.test(next)) {
@@ -108,7 +112,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return false;
     }
     base = next;
-    chrome.storage.local.set({ baseUrl: next === DEFAULT_BASE ? "" : next }).then(() => {
+    if (typeof msg.key === "string") accessKey = msg.key.trim();
+    chrome.storage.local.set({ baseUrl: next === DEFAULT_BASE ? "" : next, accessKey }).then(() => {
       retry = 0;
       if (ws) ws.close(); // onclose reconnects to the new address
       else connect();

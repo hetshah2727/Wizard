@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
+import { api } from "@/services/api";
 import Diagnostics from "./Diagnostics";
-import { Settings } from "./icons";
+import { Lock, Settings } from "./icons";
 
 function Toggle({
   checked,
@@ -44,6 +45,11 @@ function Toggle({
 export default function SettingsPopover() {
   const a = useAgent();
   const [open, setOpen] = useState(false);
+  const [locked, setLocked] = useState(false); // deployed with a password: offer Sign out
+  useEffect(() => {
+    if (!open) return;
+    api.authStatus().then((s) => setLocked(s.required), () => setLocked(false));
+  }, [open]);
   const ref = useRef<HTMLDivElement>(null);
   const vision = a.config?.vision;
 
@@ -109,6 +115,19 @@ export default function SettingsPopover() {
           <div className="mt-3 border-t border-line pt-1">
             <Diagnostics />
           </div>
+          {locked ? (
+            <button
+              type="button"
+              className="btn-ghost btn-sm mt-2 w-full"
+              onClick={async () => {
+                if (a.running) a.stop();
+                await api.logout().catch(() => undefined);
+                window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/login`);
+              }}
+            >
+              <Lock size={13} /> Sign out
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

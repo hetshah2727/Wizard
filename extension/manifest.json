@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Wizard pen",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Draws Wizard's bug marks with a real pencil, right on the tab you share. Read-only: never captures audio and never changes the page.",
   "icons": {
     "16": "icons/icon16.png",

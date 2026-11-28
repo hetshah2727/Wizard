@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: str = "INFO"
+    # Deployed on the internet? Set a password: the app then asks for it (login page) and the
+    # Wizard pen sends it as its access key. Empty = no login (local use).
+    access_password: SecretStr | None = None
 
     # ----------------------------------------------------------------- storage
     storage_dir: Path = PROJECT_ROOT / "storage"

@@ -30,11 +30,12 @@ function refresh() {
     const running = r.last && r.last.type === "agent.state";
     const sharing = running && !!r.last.screen_sharing;
     set("backend", r.connected, r.connected ? "Connected" : "Not reachable");
+    $("key").placeholder = r.hasKey ? "Saved (type to replace)" : "Only for a deployed Wizard";
     set("agent", running, running ? "Running" : "Stopped");
     set("sharing", sharing, sharing ? "Yes" : "No");
     set("state", null, running ? LABELS[r.last.state] || r.last.state : "—");
     $("hint").textContent = !r.connected
-      ? "Can’t reach Wizard. Is the backend running? Check the address under “Wizard address” below."
+      ? "Can’t reach Wizard. Is the backend running? Check the address and access key under “Wizard address” below."
       : !running
         ? "Open Wizard and click Start session."
         : !sharing
@@ -57,12 +58,13 @@ function appUrl() {
 }
 $("open").addEventListener("click", () => chrome.tabs.create({ url: appUrl() }));
 
-function saveBase(value) {
-  chrome.runtime.sendMessage({ type: "vva.setBase", base: value }, (r) => {
+function saveBase(value, key) {
+  chrome.runtime.sendMessage({ type: "vva.setBase", base: value, key }, (r) => {
     if (r && r.ok) {
       addrTouched = false;
       base = r.base;
       $("base").value = r.base;
+      $("key").value = "";
       $("addrMsg").textContent = "Saved. Reconnecting…";
     } else {
       $("addrMsg").textContent = (r && r.error) || "Couldn’t save that address.";
@@ -70,8 +72,9 @@ function saveBase(value) {
   });
 }
 $("base").addEventListener("input", () => (addrTouched = true));
-$("save").addEventListener("click", () => saveBase($("base").value));
-$("reset").addEventListener("click", () => saveBase(""));
+// the key field stays empty after saving (the key is never shown again); leaving it empty keeps the saved key
+$("save").addEventListener("click", () => saveBase($("base").value, $("key").value || undefined));
+$("reset").addEventListener("click", () => saveBase("", ""));
 
 refresh();
 setInterval(refresh, 1500);

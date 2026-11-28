@@ -1,0 +1,3 @@
+# deploy scripts and server configs run on Linux: keep LF line endings on every checkout
+*.sh text eol=lf
+deploy/** text eol=lf
