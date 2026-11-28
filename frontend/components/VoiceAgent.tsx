@@ -32,15 +32,15 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
 
   if (!chat.length)
     return (
-      <div className="px-5 py-8 text-center" data-testid="chat-empty">
+      <div className="px-5 py-10 text-center" data-testid="chat-empty">
         <p className="text-sm text-muted">{running ? "Say “Hey Jarvis”, then try:" : "Once you start, try saying:"}</p>
-        <p key={ex} className="fade-up mt-1 text-[15px] text-fg">
+        <p key={ex} className="fade-up mt-2 text-[17px] font-semibold tracking-[-0.01em] text-heading">
           “{EXAMPLES[ex]}”
         </p>
       </div>
     );
   return (
-    <div className="max-h-[32rem] space-y-2 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
+    <div className="max-h-[32rem] space-y-2.5 overflow-y-auto px-5 py-4" aria-live="polite" data-testid="chat-log">
       {chat.map((t) =>
         t.shot ? (
           <div key={t.id} className="flex justify-start">
@@ -49,8 +49,8 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
         ) : (
           <div key={t.id} className={`flex ${t.role === "user" ? "slide-in-right justify-end" : "slide-in-left justify-start"}`}>
             <div
-              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
-                t.role === "user" ? "rounded-br-md bg-ink text-ink-fg" : "rounded-bl-md bg-subtle text-fg"
+              className={`max-w-[85%] rounded-[20px] px-4 py-2.5 text-sm ${
+                t.role === "user" ? "bubble-user rounded-br-md" : "bubble-agent rounded-bl-md text-fg"
               }`}
             >
               {t.text}
@@ -60,7 +60,7 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
       )}
       {thinking ? (
         <div className="slide-in-left flex justify-start" data-testid="typing">
-          <div className="typing rounded-2xl rounded-bl-md bg-subtle px-3.5 py-2.5 text-faint" aria-label="Jarvis is working">
+          <div className="typing bubble-agent rounded-[20px] rounded-bl-md px-4 py-3 text-faint" aria-label="Jarvis is working">
             <i />
             <i />
             <i />
@@ -143,7 +143,7 @@ function Problem() {
   }
   if (!text) return null;
   return (
-    <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
+    <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-2xl bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
       <Alert className="shrink-0 text-danger" />
       <span className="min-w-0 flex-1">{text}</span>
       {fix}
@@ -174,13 +174,13 @@ export default function VoiceAgent() {
     !inputLocked,
   );
   const level = a.running && a.mic.status === "active" ? a.mic.level : undefined;
-  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={44} />;
+  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={52} />;
 
   if (!a.running) return <SessionStart />;
 
   return (
     <div className="flex min-w-0 flex-col" aria-labelledby="session-title" data-testid="session-card">
-      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-4 px-5 py-5 sm:px-6">
         {/* the orb doubles as a push-to-talk button once a session is live */}
         {recording ? (
           <button type="button" className="orb-button" onClick={a.recordStop} aria-label="Finish speaking" title="Finish speaking">
@@ -194,7 +194,7 @@ export default function VoiceAgent() {
           orb
         )}
         <div className="min-w-0 flex-1 basis-48">
-          <h2 id="session-title" className="text-section" aria-live="polite" data-testid="session-status">
+          <h2 id="session-title" className="text-title" aria-live="polite" data-testid="session-status">
             <span key={status} className="fade-up inline-block">
               {status}
             </span>
@@ -241,7 +241,7 @@ export default function VoiceAgent() {
       </div>
 
       <form
-        className="flex items-center gap-2 border-t border-line p-3 transition-colors focus-within:bg-subtle/60"
+        className="m-3 flex items-center gap-2 rounded-full border border-line bg-secondary p-1.5 backdrop-blur-xl transition-[box-shadow,border-color] duration-300 focus-within:border-accent/50 focus-within:shadow-[0_0_0_4px_rgb(91_91_246/0.12)]"
         onSubmit={(e) => {
           e.preventDefault();
           a.sendText(text);
@@ -251,7 +251,7 @@ export default function VoiceAgent() {
         {a.running ? (
           recording ? (
             <button type="button" className="btn-icon pop relative bg-accent text-accent-fg hover:bg-accent-hover hover:text-accent-fg" onClick={a.recordStop} aria-label="Stop recording">
-              <span className="absolute inset-0 animate-ping rounded-lg bg-accent/40" aria-hidden="true" />
+              <span className="absolute inset-0 animate-ping rounded-full bg-accent/40" aria-hidden="true" />
               <Stop size={14} />
             </button>
           ) : (
@@ -266,7 +266,7 @@ export default function VoiceAgent() {
         <input
           id="command-input"
           ref={inputRef}
-          className="input border-transparent bg-transparent focus:border-accent"
+          className="input border-transparent bg-transparent shadow-none backdrop-blur-none focus:border-transparent focus:bg-transparent focus:ring-0"
           placeholder={
             !a.running
               ? "Start a session to type a command"
@@ -292,7 +292,7 @@ export default function VoiceAgent() {
           </button>
         ) : null}
         <button
-          className={`btn-icon ${text.trim() && !inputLocked ? "bg-primary text-primary-fg hover:bg-primary-hover hover:text-primary-fg" : ""}`}
+          className={`btn-icon ${text.trim() && !inputLocked ? "bg-[image:var(--grad-action)] text-white shadow-[var(--glow)] hover:text-white" : ""}`}
           disabled={inputLocked || !text.trim()}
           aria-label="Send command"
         >

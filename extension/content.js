@@ -44,18 +44,18 @@
 <style>
   :host{all:initial}
   *{box-sizing:border-box;margin:0}
-  /* Open Eyes Technologies brand: Deep Blue #0A3D62, Sky Blue #4A90E2, neutrals, functional colours */
-  .wrap{--bg:#fff;--fg:#1a1a1a;--muted:#666666;--line:#e8e8e8;--soft:#f5f5f5;--ink:#0a3d62;--ink-fg:#fff;
-        --accent:#4a90e2;--ok:#27ae60;--warn:#e67e22;--bad:#e74c3c;--ease:cubic-bezier(.2,.8,.2,1);
+  /* Jarvis glass palette: near-black ink, indigo accent, peach→coral→indigo gradient for the button */
+  .wrap{--bg:#fff;--fg:#1a1a1a;--muted:#666666;--line:#e8e8e8;--soft:#f5f5f5;--ink:#111117;--ink-fg:#fff;
+        --accent:#5b5bf6;--ok:#27ae60;--warn:#e67e22;--bad:#e74c3c;--ease:cubic-bezier(.2,.8,.2,1);
         position:relative;color:var(--fg);-webkit-font-smoothing:antialiased;
         font:400 13px/1.5 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
   @media (prefers-color-scheme:dark){
-    .wrap{--bg:#102030;--fg:#f2f5f8;--muted:#93a3b3;--line:#1f3448;--soft:#16293b;--ink:#4a90e2;--ink-fg:#0b1622}
+    .wrap{--bg:#161722;--fg:#f2f5f8;--muted:#93a3b3;--line:#262838;--soft:#1a1b28;--ink:#5b5bf6;--ink-fg:#0b0c12}
   }
 
   /* ---------------- the button ---------------- */
   .fab{position:relative;z-index:2;width:48px;height:48px;border-radius:50%;border:0;padding:0;outline:none;cursor:pointer;
-       display:grid;place-items:center;color:#fff;background:#0a3d62;
+       display:grid;place-items:center;color:#fff;background:radial-gradient(70% 60% at 30% 22%,rgba(255,255,255,.55),transparent 45%),radial-gradient(90% 90% at 20% 10%,#ffb37a,transparent 60%),linear-gradient(160deg,#ff7a7a,#5b5bf6 70%);
        box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.18),0 10px 24px -8px rgba(0,0,0,.4);
        transition:transform .3s var(--ease),background-color .3s ease,box-shadow .3s}
   .fab:hover{transform:translateY(-1px) scale(1.04)}
@@ -251,7 +251,7 @@
   .bar{position:absolute;left:50%;top:14px;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 10px;border-radius:10px;
        background:rgba(32,32,36,.94);border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px -8px rgba(0,0,0,.6);
        transform:translateX(-50%);white-space:nowrap}
-  .bar .mode{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#4a90e2}
+  .bar .mode{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#5b5bf6}
   .bar small{color:rgba(255,255,255,.62);font-weight:400}
   .flash{position:absolute;inset:0;background:#fff;opacity:0}
   .frz{position:absolute;inset:0;overflow:hidden;transform-origin:center}
@@ -284,7 +284,7 @@
         background:rgba(18,24,32,.92);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px -8px rgba(0,0,0,.6);
         transform:translateX(-50%);white-space:nowrap}
   .chip small{color:rgba(255,255,255,.62);font-weight:400}
-  .chip .dot{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#4a90e2;color:#fff;
+  .chip .dot{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#5b5bf6;color:#fff;
              box-shadow:0 0 0 4px rgba(74,144,226,.25);animation:rec 1s ease-in-out infinite}
   .chip.ok .dot{background:#27ae60;box-shadow:0 0 0 4px rgba(39,174,96,.25);animation:none}
   .co{position:absolute;max-width:34%;display:flex;gap:7px;padding:7px 11px;border-radius:10px;transform:translateY(-50%) scale(.6);opacity:0;
@@ -306,8 +306,8 @@
              background:rgba(255,255,255,.12);color:#fff;font-weight:500;font-size:12.5px;line-height:1}
   .lb button:hover{background:rgba(255,255,255,.2)}
   .lb button.pri{background:#1557a6}
-  .lb button.pri:hover{background:#0a3d62}
-  .lb button:focus-visible{outline:3px solid #4a90e2;outline-offset:2px}
+  .lb button.pri:hover{background:#111117}
+  .lb button:focus-visible{outline:3px solid #5b5bf6;outline-offset:2px}
   .lb .body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
   .lb canvas{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 20px 60px -10px rgba(0,0,0,.6);animation:pop .3s cubic-bezier(.34,1.56,.64,1)}
   @keyframes fade{from{opacity:0}}

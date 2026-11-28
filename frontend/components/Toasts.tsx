@@ -51,7 +51,7 @@ function ToastItem({ t, onDismiss }: { t: Toast; onDismiss: (id: number) => void
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className={`pointer-events-auto relative overflow-hidden rounded-xl border border-line bg-surface text-sm text-fg transition-[opacity,transform] duration-200 ${
+      className={`pointer-events-auto relative overflow-hidden rounded-2xl glass-strong text-sm text-fg transition-[opacity,transform] duration-200 ${
         leaving ? "translate-x-4 opacity-0" : "toast-in"
       }`}
       style={{ boxShadow: "var(--shadow-pop)" }}

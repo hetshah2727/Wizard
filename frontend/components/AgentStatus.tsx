@@ -49,6 +49,7 @@ export function Orb({
         />
       ) : null}
       <span className="orb h-full w-full transition-transform duration-300" data-mood={m} data-voice={voice ? "1" : "0"}>
+        <span className="orb-fluid" aria-hidden="true" />
         <span className="glyph relative z-10" aria-hidden="true">
           <i />
           <i />
@@ -109,14 +110,14 @@ export function StepProgress({ state }: { state: AgentStateName }) {
         </span>
       </div>
       <div
-        className="relative h-1 overflow-hidden rounded-full bg-subtle"
+        className="relative h-1.5 overflow-hidden rounded-full bg-subtle"
         role="progressbar"
         aria-label={meta.label}
         aria-valuemin={0}
         aria-valuemax={STEP_COUNT}
         aria-valuenow={meta.step}
       >
-        <div className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-700 ease-[var(--ease-out)]" style={{ width: `${pct}%` }} />
+        <div className="progress-fill absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-[var(--ease-out)]" style={{ width: `${pct}%` }} />
         <div className="progress-indeterminate absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
       </div>
     </div>

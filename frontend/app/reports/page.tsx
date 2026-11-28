@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import EmptyState from "@/components/EmptyState";
 import ReportRow from "@/components/ReportCard";
 import { Search, X } from "@/components/icons";
-import { RowSkeletons, Segmented, useCountUp, useHotkey } from "@/components/motion";
+import { PageHeader, RowSkeletons, Segmented, useCountUp, useHotkey } from "@/components/motion";
 import type { ReportSummary } from "@/lib/types";
 import { api } from "@/services/api";
 
@@ -64,13 +64,13 @@ export default function ReportsPage() {
 
   return (
     <div className="page-enter space-y-5">
-      <div>
-        <h1 className="text-page">Reports</h1>
-        <p className="mt-1 text-sm text-faint" data-testid="report-total">
-          <span className="tabular-nums">{shownTotal}</span> {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
+      <PageHeader eyebrow="Library" title="Reports">
+        <p data-testid="report-total">
+          <span className="font-bold text-heading tabular-nums">{shownTotal}</span>{" "}
+          {status === "draft" ? "draft" : status === "saved" ? "saved report" : "report"}
           {total === 1 ? "" : "s"}
         </p>
-      </div>
+      </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
@@ -83,7 +83,7 @@ export default function ReportsPage() {
           }}
         />
         <div className="relative max-w-sm flex-1 basis-56">
-          <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-faint" />
           <label htmlFor="report-search" className="sr-only">
             Search reports
           </label>
@@ -91,7 +91,7 @@ export default function ReportsPage() {
             ref={searchRef}
             id="report-search"
             type="search"
-            className="input pr-16 pl-9 [&::-webkit-search-cancel-button]:hidden"
+            className="input pr-16 pl-10 [&::-webkit-search-cancel-button]:hidden"
             placeholder="Search title, words spoken or change"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -129,7 +129,7 @@ export default function ReportsPage() {
       </div>
 
       {error ? (
-        <div role="alert" className="fade-up rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
+        <div role="alert" className="fade-up rounded-2xl border border-danger/15 bg-danger-soft px-4 py-3 text-sm text-fg backdrop-blur-xl">
           Couldn’t load reports: {error}
         </div>
       ) : null}
@@ -164,7 +164,7 @@ export default function ReportsPage() {
 
       {total > PAGE ? (
         <nav className="flex items-center justify-between" aria-label="Pagination">
-          <span className="text-[13px] text-muted">
+          <span className="glass rounded-full px-3 py-1.5 text-[13px] text-muted tabular-nums">
             {offset + 1}–{Math.min(offset + PAGE, total)} of {total}
           </span>
           <div className="flex gap-2">

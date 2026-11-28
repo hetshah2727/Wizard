@@ -9,8 +9,8 @@ import ExtensionUpdateBanner from "@/components/ExtensionUpdateBanner";
 import ReportRow from "@/components/ReportCard";
 import ScreenCapture from "@/components/ScreenCapture";
 import VoiceAgent from "@/components/VoiceAgent";
-import { Refresh } from "@/components/icons";
-import { RowSkeletons } from "@/components/motion";
+import { ChevronRight, Moon, Refresh, Sun } from "@/components/icons";
+import { PageHeader, RowSkeletons, useGreeting } from "@/components/motion";
 import type { ReportSummary } from "@/lib/types";
 import { api } from "@/services/api";
 
@@ -18,6 +18,7 @@ export default function DashboardPage() {
   const [recent, setRecent] = useState<ReportSummary[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const greeting = useGreeting();
 
   const load = useCallback(async () => {
     try {
@@ -38,13 +39,16 @@ export default function DashboardPage() {
 
   return (
     <div className="page-enter space-y-6">
-      <div>
-        <h1 className="text-page">Capture</h1>
-        <p className="mt-1 text-sm text-faint">Report UI bugs by voice, straight from the tab you’re testing.</p>
-      </div>
+      <PageHeader
+        eyebrow={greeting.text}
+        eyebrowIcon={greeting.night ? <Moon size={13} className="text-lilac" /> : <Sun size={14} className="text-warn-solid" />}
+        title="Capture"
+      >
+        Report UI bugs <b className="font-semibold text-heading">by voice</b>, straight from the tab you’re testing.
+      </PageHeader>
 
       {loadError ? (
-        <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-3 text-sm text-fg">
+        <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-2xl border border-danger/15 bg-danger-soft px-4 py-3 text-sm text-fg backdrop-blur-xl">
           <span className="flex-1">Can’t reach Jarvis right now.</span>
           <button
             className="btn-secondary btn-sm"
@@ -62,18 +66,21 @@ export default function DashboardPage() {
       <DraftPanel />
 
       {/* the one primary surface: conversation on the left, the tab you're testing on the right */}
-      <section className="card grid overflow-hidden lg:min-h-[26rem] lg:grid-cols-[minmax(0,1fr)_380px]" aria-label="Session">
+      <section className="card grid overflow-hidden lg:min-h-[28rem] lg:grid-cols-[minmax(0,1fr)_380px]" aria-label="Session">
         <VoiceAgent />
         <ScreenCapture />
       </section>
 
       <section className="card overflow-hidden" aria-labelledby="recent-title">
-        <div className="flex items-center justify-between px-5 py-4">
-          <h2 id="recent-title" className="text-section">
-            Recent reports
-          </h2>
-          <Link href="/reports" className="btn-link text-[13px]">
-            View all
+        <div className="flex items-center justify-between px-5 py-4 sm:px-6">
+          <div>
+            <p className="text-eyebrow">Latest</p>
+            <h2 id="recent-title" className="text-title mt-0.5">
+              Recent reports
+            </h2>
+          </div>
+          <Link href="/reports" className="btn-secondary btn-sm group">
+            View all <ChevronRight size={14} className="transition-transform duration-300 group-hover:translate-x-0.5" />
           </Link>
         </div>
         {recent === null ? (

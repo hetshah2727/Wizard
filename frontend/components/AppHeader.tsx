@@ -11,7 +11,19 @@ const NAV = [
   { href: "/dashboard", label: "Capture" },
   { href: "/reports", label: "Reports" },
 ];
-const LOGO = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/oeti-logo.png`;
+
+/** The product mark: a liquid gradient drop with the agent's four voice bars. */
+export function BrandMark({ size = 30 }: { size?: number }) {
+  return (
+    <span className="mark-drop grid shrink-0 place-items-center rounded-full" style={{ width: size, height: size }} aria-hidden="true" data-testid="brand-mark">
+      <span className="flex items-center gap-[2px]">
+        {[5, 9, 7, 4].map((h, i) => (
+          <i key={i} className="block w-[2px] rounded-full bg-white/95" style={{ height: h * (size / 30) }} />
+        ))}
+      </span>
+    </span>
+  );
+}
 
 /** One glanceable answer to "is Jarvis on, and what is it doing?" — visible on every page. */
 function StatusPill() {
@@ -19,6 +31,7 @@ function StatusPill() {
   const meta = STATE_META[a.agentState] ?? STATE_META.IDLE;
   let label = "Not running";
   let tone = "bg-line-strong";
+  let live = false;
   if (a.running) {
     if (a.socketStatus !== "connected") {
       label = a.socketStatus === "reconnecting" ? "Reconnecting" : "Connecting";
@@ -29,18 +42,24 @@ function StatusPill() {
     } else {
       label = a.agentState === "WAITING_FOR_WAKE_WORD" ? (a.wake.enabled ? "Listening" : "Ready") : meta.label;
       tone = meta.busy ? "bg-accent" : a.agentState === "AWAITING_CONFIRMATION" ? "bg-warn-solid" : "bg-success-solid";
+      live = true;
     }
   }
   return (
     <Link
       href="/dashboard"
-      className="ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg sm:px-3"
+      className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-secondary px-3 text-[13px] font-medium text-muted transition-[background-color,color,transform] duration-300 hover:-translate-y-px hover:bg-secondary-hover hover:text-fg"
       data-testid="header-session"
       aria-label={`Jarvis: ${label}`}
     >
-      <span className={`h-2 w-2 rounded-full transition-colors duration-300 ${tone}`} aria-hidden="true" />
+      <span className="relative grid h-2.5 w-2.5 place-items-center" aria-hidden="true">
+        {live ? <span className={`absolute inset-0 animate-ping rounded-full opacity-50 ${tone}`} /> : null}
+        <span className={`relative h-2 w-2 rounded-full transition-colors duration-300 ${tone}`} />
+      </span>
       {/* phones: the dot alone (the label is in aria-label), so the bar never overflows */}
-      <span className="hidden max-w-[11rem] truncate sm:inline">{label}</span>
+      <span key={label} className="fade-up hidden max-w-[11rem] truncate sm:inline">
+        {label}
+      </span>
     </Link>
   );
 }
@@ -56,18 +75,17 @@ export default function AppHeader() {
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
-    <header
-      className="app-header sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md transition-shadow duration-300"
-      data-condensed={scrolled ? "1" : "0"}
-    >
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-8 sm:px-6">
-        <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5" aria-label="Jarvis home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LOGO} alt="" width={28} height={28} className="h-7 w-7" data-testid="brand-logo" />
-          <span className="text-[16px] font-semibold tracking-[-0.01em] text-heading">Jarvis</span>
+    <header className="app-header sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4" data-condensed={scrolled ? "1" : "0"}>
+      {/* a floating glass pill, like the tiles in the reference */}
+      <div className="bar glass mx-auto flex h-14 max-w-6xl items-center gap-2 rounded-full py-2 pr-2 pl-3 sm:gap-6 sm:pl-4">
+        <Link href="/dashboard" className="group flex shrink-0 items-center gap-2.5 rounded-full" aria-label="Jarvis home">
+          <span className="transition-transform duration-500 ease-[var(--ease-spring)] group-hover:scale-110 group-hover:rotate-12">
+            <BrandMark />
+          </span>
+          <span className="hidden text-[17px] font-bold tracking-[-0.03em] text-heading min-[400px]:inline">Jarvis</span>
         </Link>
         <nav className="relative flex gap-1" aria-label="Main" ref={nav.ref}>
-          <span className="slider-thumb bg-subtle" style={nav.style} aria-hidden="true" />
+          <span className="slider-thumb bg-ink" style={nav.style} aria-hidden="true" />
           {NAV.map((n) => {
             const active = pathname === n.href || pathname.startsWith(n.href + "/");
             return (
@@ -75,8 +93,8 @@ export default function AppHeader() {
                 key={n.href}
                 href={n.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative z-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
-                  active ? "text-heading" : "text-faint hover:text-fg"
+                className={`relative z-10 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-300 ${
+                  active ? "text-ink-fg" : "text-muted hover:text-heading"
                 }`}
               >
                 {n.label}

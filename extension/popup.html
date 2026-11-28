@@ -3,33 +3,32 @@
 <head>
 <meta charset="utf-8">
 <style>
-  /* Open Eyes Technologies brand */
-  :root{--bg:#fff;--fg:#1a1a1a;--muted:#333333;--faint:#666666;--line:#e8e8e8;--soft:#f5f5f5;--ink:#1557a6;--ink-fg:#fff;
-        --heading:#0a3d62;--accent:#4a90e2;--ok:#1e8449;--bad:#c0392b}
-  @media (prefers-color-scheme:dark){:root{--bg:#102030;--fg:#f2f5f8;--muted:#c9d3dd;--faint:#93a3b3;--line:#1f3448;--soft:#16293b;
-        --ink:#4a90e2;--ink-fg:#0b1622;--heading:#fff;--accent:#4a90e2;--ok:#5bd18b;--bad:#f1887b}}
+  /* Jarvis glass palette: grey canvas, white glass, indigo actions (white on #4f46e5 is 6.3:1) */
+  :root{--bg:#f4f4f7;--fg:#15161c;--muted:#4a4c57;--faint:#5f626d;--line:#e3e3ea;--soft:#fff;--ink:#4f46e5;--ink-fg:#fff;
+        --heading:#0a0a0f;--accent:#5b5bf6;--ok:#1e8449;--bad:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#11121a;--fg:#f1f1f6;--muted:#c4c6d4;--faint:#9a9db0;--line:#262838;--soft:#1a1b28;
+        --ink:#8b86ff;--ink-fg:#0b0c12;--heading:#fff;--accent:#8b86ff;--ok:#5bd18b;--bad:#f1887b}}
   *{box-sizing:border-box}
   body{margin:0;width:300px;background:var(--bg);color:var(--fg);font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
-  header{border-top:3px solid #aecb06}
-  .logo{width:48px;height:48px;flex:none}
-  header b{display:block;font-weight:600;font-size:13.5px;color:var(--heading)}
+  .logo{width:40px;height:40px;flex:none;border-radius:50%;box-shadow:0 6px 16px -6px rgba(91,91,246,.6)}
+  header b{display:block;font-weight:700;font-size:15px;letter-spacing:-.02em;color:var(--heading)}
   header small{display:block;font-size:12px;color:var(--faint)}
   dl{margin:0;padding:8px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 12px}
   dt{color:var(--faint)}dd{margin:0;text-align:right;font-weight:500}
   .ok{color:var(--ok)}.no{color:var(--bad)}.muted{color:var(--muted)}
-  #hint{margin:0 16px 12px;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--muted);font-size:12px}
+  #hint{margin:0 16px 12px;padding:8px 12px;border-radius:14px;background:var(--soft);color:var(--muted);font-size:12px}
   .row{padding:0 16px 14px;display:flex;gap:8px}
-  button{flex:1;height:32px;border-radius:6px;font:600 12.5px Inter,"Segoe UI",system-ui,sans-serif;cursor:pointer;border:0;background:var(--line);color:var(--fg)}
+  button{flex:1;height:34px;border-radius:999px;font:600 12.5px Inter,"Segoe UI",system-ui,sans-serif;cursor:pointer;border:0;background:var(--line);color:var(--fg)}
   button:hover{filter:brightness(.94)}
-  button.primary{background:var(--ink);color:var(--ink-fg);border-color:var(--ink)}
+  button.primary{background:radial-gradient(120% 140% at 0% 0%,rgba(255,179,122,.9),rgba(255,122,122,.7) 30%,transparent 62%),linear-gradient(160deg,#7a6cff,#5149ec 55%,#4338ca);color:var(--ink-fg);border-color:var(--ink)}
   button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   details{border-top:1px solid var(--line)}
   summary{padding:10px 16px;cursor:pointer;color:var(--muted);font-weight:500;list-style:none}
   summary::-webkit-details-marker{display:none}
   .addr{padding:0 16px 14px}
   label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-  input{width:100%;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12.5px Inter,"Segoe UI",system-ui,sans-serif}
+  input{width:100%;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);font:12.5px Inter,"Segoe UI",system-ui,sans-serif}
   .addr .row{padding:8px 0 0}
   #addrMsg{min-height:16px;margin:6px 0 0;font-size:12px;color:var(--faint)}
 </style>
@@ -37,7 +36,7 @@
 <body>
 <header>
   <img class="logo" src="icons/icon128.png" alt="">
-  <span><b>Visual Agent</b><small>Open Eyes Technologies</small></span>
+  <span><b>Jarvis</b><small>Voice bug reports</small></span>
 </header>
 <dl>
   <dt>Jarvis</dt><dd id="backend" class="muted">…</dd>

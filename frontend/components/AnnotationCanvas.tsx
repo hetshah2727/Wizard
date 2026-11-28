@@ -361,7 +361,7 @@ export default function AnnotationCanvas({
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        className="fade-in block rounded-lg border border-line outline-none transition-shadow focus-visible:ring-3 focus-visible:ring-accent"
+        className="fade-in block rounded-2xl border border-line outline-none transition-shadow focus-visible:ring-3 focus-visible:ring-accent"
         style={{ cursor: readOnly ? "default" : drag?.kind === "move" ? "grabbing" : hoverCursor, touchAction: "none" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

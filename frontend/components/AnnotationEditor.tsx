@@ -74,7 +74,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
 
       <div className="space-y-3">
         {suggestions.length ? (
-          <div className="rounded-lg border border-line bg-warn-soft p-3">
+          <div className="rounded-2xl border border-warn/20 bg-warn-soft p-3">
             <div className="label mb-2 text-warn!">Suggestions (low confidence)</div>
             <ul className="space-y-2">
               {suggestions.map((s, i) => (
@@ -92,7 +92,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
         ) : null}
 
         {annotations.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-muted">
+          <p className="rounded-2xl border border-dashed border-line-strong p-4 text-sm text-muted">
             No markup yet. Drag on the screenshot to mark an element.
           </p>
         ) : null}
@@ -101,7 +101,7 @@ export default function AnnotationEditor({ imageUrl, width, height, annotations,
           <div
             key={i}
             onClick={() => setSelected(i)}
-            className={`fade-up rounded-lg border p-3 text-sm transition duration-300 ${selected === i ? "border-accent ring-3 ring-accent/20" : "border-line hover:border-line-strong"}`}
+            className={`tile fade-up p-3 text-sm transition duration-300 ${selected === i ? "border-accent ring-3 ring-accent/20" : "border-line hover:border-line-strong"}`}
           >
             <div className="flex items-center gap-2">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: a.color }}>

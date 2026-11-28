@@ -31,7 +31,7 @@ export default function ExtensionUpdateBanner() {
       : `Browsers connected to Jarvis have v${old.join(", v")}`;
 
   return (
-    <div role="status" className="fade-up relative rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-fg" data-testid="extension-update">
+    <div role="status" className="fade-up relative rounded-2xl border border-warn/25 bg-warn-soft px-4 py-3 text-sm text-fg backdrop-blur-xl" data-testid="extension-update">
       <div className="flex flex-wrap items-center gap-3 pr-8 sm:pr-0">
         <Alert className="shrink-0 text-warn" />
         <p className="min-w-0 flex-1 basis-60">

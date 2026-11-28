@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAgent } from "@/context/AgentContext";
 import { secureUrl, useLocalExtension, useMicPermission, useOverlayStatus, useSecureContext, versionLess } from "@/hooks/useEnvironment";
+import GlassOrb from "./GlassOrb";
 import SettingsPopover from "./SettingsPopover";
 import { Alert, Check, Download, Play } from "./icons";
 import { Reveal } from "./motion";
@@ -21,12 +22,12 @@ function consentAsked(): boolean {
 function StepNumber({ n, done }: { n: number; done?: boolean }) {
   return (
     <span
-      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-        done ? "bg-success-soft text-success" : "border border-line-strong bg-surface text-muted"
+      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold transition-colors duration-500 ${
+        done ? "pop bg-success-solid text-white shadow-[0_6px_14px_-6px_rgb(34_179_94/0.8)]" : "mark-drop text-white [text-shadow:0_1px_2px_rgb(40_30_120/0.55)]"
       }`}
       aria-hidden="true"
     >
-      {done ? <Check size={13} /> : n}
+      {done ? <Check size={15} /> : n}
     </span>
   );
 }
@@ -34,7 +35,7 @@ function StepNumber({ n, done }: { n: number; done?: boolean }) {
 /** The Gemini question, asked once, in place, as part of starting — not as a separate setup step. */
 function ConsentPrompt({ onChoose, onCancel }: { onChoose: (allow: boolean) => void; onCancel: () => void }) {
   return (
-    <div role="dialog" aria-labelledby="consent-q" className="fade-up rounded-lg border border-line bg-subtle p-4" data-testid="consent-prompt">
+    <div role="dialog" aria-labelledby="consent-q" className="tile fade-up p-4 sm:p-5" data-testid="consent-prompt">
       <p id="consent-q" className="text-sm font-semibold text-heading">
         Allow Google Gemini to find the elements you describe?
       </p>
@@ -113,21 +114,23 @@ export default function SessionStart() {
 
   return (
     <div className="flex h-full flex-col p-5 sm:p-7" data-testid="session-start">
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-title" id="session-title" data-testid="session-status">
+      <div className="flex items-start gap-3 sm:gap-5">
+        <GlassOrb size={112} className="-my-3 -ml-3 hidden sm:block" />
+        <div className="min-w-0 flex-1 sm:pt-2">
+          <p className="text-eyebrow">New session</p>
+          <h2 className="text-title mt-1 sm:text-[24px]" id="session-title" data-testid="session-status">
             Start a session
           </h2>
           <p className="mt-1 max-w-lg text-sm text-muted" data-testid="next-step">
-            Share the tab you’re testing and describe the problem out loud. Jarvis marks it on a screenshot and files the
-            report.
+            Share the tab you’re testing and <b className="font-semibold text-heading">describe the problem out loud</b>. Jarvis
+            marks it on a screenshot and files the report.
           </p>
         </div>
         <SettingsPopover />
       </div>
 
-      <ol className="mt-6 divide-y divide-line rounded-lg border border-line">
-        <li className="px-4 py-3.5" data-testid="step-extension" data-done={extReady}>
+      <ol className="stagger mt-6 space-y-2.5">
+        <li className="tile lift px-4 py-3.5" data-testid="step-extension" data-done={extReady}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <StepNumber n={1} done={extReady} />
             <div className="min-w-0 flex-1 basis-52">
@@ -140,7 +143,7 @@ export default function SessionStart() {
           </div>
           {!extReady ? (
             <Reveal open={howTo}>
-              <ol className="mt-3 ml-9 list-decimal space-y-1 pl-4 text-[13px] text-muted" data-testid="install-steps">
+              <ol className="mt-3 ml-11 list-decimal space-y-1 pl-4 text-[13px] text-muted" data-testid="install-steps">
                 <li>Unzip the download into a folder you’ll keep.</li>
                 <li>
                   Open <code className="text-fg">chrome://extensions</code> and turn on <b className="font-medium text-fg">Developer mode</b>.
@@ -152,14 +155,14 @@ export default function SessionStart() {
             </Reveal>
           ) : null}
         </li>
-        <li className="flex items-center gap-3 px-4 py-3.5">
+        <li className="tile lift flex items-center gap-3 px-4 py-3.5" style={{ "--i": 1 } as React.CSSProperties}>
           <StepNumber n={2} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Choose the tab to test</p>
             <p className="text-[13px] text-faint">Start session opens the tab picker, then asks for the microphone.</p>
           </div>
         </li>
-        <li className="flex items-center gap-3 px-4 py-3.5">
+        <li className="tile lift flex items-center gap-3 px-4 py-3.5" style={{ "--i": 2 } as React.CSSProperties}>
           <StepNumber n={3} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Say “Hey Jarvis” and describe the problem</p>
@@ -171,7 +174,7 @@ export default function SessionStart() {
       <div className="mt-5 space-y-3 empty:hidden">
         {askConsent ? <ConsentPrompt onChoose={(allow) => start(allow)} onCancel={() => setAskConsent(false)} /> : null}
         {!secure ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
             <Alert className="shrink-0 text-danger" />
             <span className="min-w-0 flex-1">The microphone and tab sharing only work on the secure version of this page.</span>
             {secureUrl() ? (
@@ -181,7 +184,7 @@ export default function SessionStart() {
             ) : null}
           </div>
         ) : mic.state === "denied" ? (
-          <div role="alert" className="flex items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
+          <div role="alert" className="flex items-center gap-3 rounded-2xl bg-danger-soft px-4 py-2.5 text-sm text-fg" data-testid="problem">
             <Alert className="shrink-0 text-danger" />
             <span>Microphone blocked. Click the lock icon in the address bar, allow the microphone, then reload.</span>
           </div>
@@ -191,7 +194,7 @@ export default function SessionStart() {
       {askConsent ? null : (
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-6">
           <button className="btn-primary btn-lg" onClick={() => start()} disabled={!secure}>
-            <Play size={15} /> Start session
+            <Play size={15} className="fill-current" /> Start session
           </button>
           <span className="text-[13px] text-faint">Jarvis only captures when you ask it to.</span>
         </div>

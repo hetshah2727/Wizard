@@ -78,7 +78,7 @@ export function Segmented<V extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKey}
-      className={`relative inline-flex rounded-lg p-0.5 ${bordered ? "border border-line bg-surface" : ""} ${className}`}
+      className={`relative inline-flex rounded-full p-1 ${bordered ? "glass" : ""} ${className}`}
     >
       <span className="slider-thumb bg-ink" style={style} aria-hidden="true" />
       {items.map((f) => {
@@ -91,7 +91,7 @@ export function Segmented<V extends string>({
             aria-selected={on}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(f.id)}
-            className={`relative z-10 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-300 ${
+            className={`relative z-10 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors duration-300 ${
               on ? "text-ink-fg" : "text-muted hover:text-fg"
             }`}
           >
@@ -167,18 +167,78 @@ export function useHotkey(key: string, handler: (e: KeyboardEvent) => void, enab
   }, [key, enabled]);
 }
 
+/** "Good morning" etc. — set after mount so server and client render the same first frame. */
+export function useGreeting() {
+  const [g, setG] = useState<{ text: string; night: boolean }>({ text: "Hello", night: false });
+  useEffect(() => {
+    const h = new Date().getHours();
+    if (h < 5) setG({ text: "Up late", night: true });
+    else if (h < 12) setG({ text: "Good morning", night: false });
+    else if (h < 17) setG({ text: "Good afternoon", night: false });
+    else if (h < 21) setG({ text: "Good evening", night: true });
+    else setG({ text: "Good night", night: true });
+  }, []);
+  return g;
+}
+
+/**
+ * Page title block from the reference: a small sun-marked eyebrow, then a bold near-black title in
+ * which one word may carry the gradient, then a short grey line.
+ */
+export function PageHeader({
+  eyebrow,
+  eyebrowIcon,
+  title,
+  accent,
+  children,
+  aside,
+}: {
+  eyebrow: React.ReactNode;
+  eyebrowIcon?: React.ReactNode;
+  title: string;
+  /** a word of the title to set in the gradient */
+  accent?: string;
+  children?: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  const parts = accent && title.includes(accent) ? title.split(accent) : null;
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-eyebrow flex items-center gap-1.5">
+          {eyebrowIcon}
+          {eyebrow}
+        </p>
+        <h1 className="text-page mt-2">
+          {parts ? (
+            <>
+              {parts[0]}
+              <span className="text-gradient">{accent}</span>
+              {parts.slice(1).join(accent)}
+            </>
+          ) : (
+            title
+          )}
+        </h1>
+        {children ? <div className="mt-2 max-w-xl text-[15px] text-muted">{children}</div> : null}
+      </div>
+      {aside}
+    </div>
+  );
+}
+
 /** Placeholder rows that match ReportRow's shape while the list loads. */
 export function RowSkeletons({ count = 4 }: { count?: number }) {
   return (
     <ul className="divide-y divide-line" aria-busy="true" aria-label="Loading reports" data-testid="row-skeletons">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex items-center gap-4 px-4 py-3 sm:px-5" style={{ opacity: 1 - i * 0.18 }}>
-          <span className="skeleton rounded-md h-12 w-20 shrink-0" />
+        <li key={i} className="flex items-center gap-4 px-4 py-3.5 sm:px-6" style={{ opacity: 1 - i * 0.18 }}>
+          <span className="skeleton h-14 w-24 shrink-0 rounded-2xl" />
           <span className="flex-1 space-y-2">
-            <span className="skeleton rounded-md block h-3.5 w-2/5" />
-            <span className="skeleton rounded-md block h-3 w-3/5" />
+            <span className="skeleton block h-3.5 w-2/5 rounded-full" />
+            <span className="skeleton block h-3 w-3/5 rounded-full" />
           </span>
-          <span className="skeleton rounded-md hidden h-3 w-14 sm:block" />
+          <span className="skeleton hidden h-3 w-14 rounded-full sm:block" />
         </li>
       ))}
     </ul>

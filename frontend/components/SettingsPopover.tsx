@@ -74,7 +74,7 @@ export default function SettingsPopover() {
         <div
           role="dialog"
           aria-label="Session settings"
-          className="menu-in absolute top-11 right-0 z-40 max-h-[min(36rem,calc(100vh-6rem))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4"
+          className="menu-in absolute top-11 right-0 z-40 max-h-[min(36rem,calc(100vh-6rem))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-3xl glass-strong p-4"
           style={{ boxShadow: "var(--shadow-pop)" }}
         >
           <p className="mb-1 text-[13px] font-semibold text-fg">Settings</p>

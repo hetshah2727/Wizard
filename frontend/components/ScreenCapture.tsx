@@ -22,7 +22,7 @@ export default function ScreenCapture() {
   return (
     <section
       // phones, before a session: nothing to preview yet, so don't push the reports down
-      className={`${a.running ? "flex" : "hidden lg:flex"} min-w-0 flex-col border-t border-line bg-subtle/50 lg:border-t-0 lg:border-l`}
+      className={`${a.running ? "flex" : "hidden lg:flex"} min-w-0 flex-col border-t border-line bg-white/25 lg:border-t-0 lg:border-l dark:bg-white/[0.02]`}
       aria-labelledby="share-title"
       data-testid="shared-tab"
     >
@@ -41,11 +41,11 @@ export default function ScreenCapture() {
       </div>
 
       <div
-        className={`relative mx-5 overflow-hidden rounded-lg ${
+        className={`relative mx-5 overflow-hidden rounded-[var(--radius-inner)] ${
           screen.isSharing
-            ? "aspect-video bg-stage"
+            ? "aspect-video bg-stage shadow-[var(--shadow-hover)]"
             : // idle: the placeholder fills the column instead of leaving a grey gap under it
-              `min-h-[11rem] flex-1 border border-dashed border-line-strong bg-surface ${a.running ? "" : "mb-5"}`
+              `min-h-[11rem] flex-1 border border-dashed border-line-strong bg-[var(--tile)] ${a.running ? "" : "mb-5"}`
         }`}
       >
         {screen.isSharing ? (
@@ -53,8 +53,8 @@ export default function ScreenCapture() {
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
             <div className="fade-up">
-              <Monitor size={20} className="mx-auto text-faint" />
-              <p className="mx-auto mt-2 max-w-[15rem] text-[13px] text-faint">
+              <span className="float mx-auto grid h-12 w-12 place-items-center rounded-2xl glass text-muted"><Monitor size={20} /></span>
+              <p className="mx-auto mt-3 max-w-[15rem] text-[13px] text-faint">
                 {!secure || !screen.supported
                   ? "Screen sharing needs the secure version of this page in Chrome, Edge or Firefox."
                   : a.running
@@ -102,11 +102,11 @@ export default function ScreenCapture() {
           href={lastShot.url}
           target="_blank"
           rel="noreferrer"
-          className="row-interactive fade-up flex items-center gap-3 border-t border-line px-5 py-3 transition-colors hover:bg-subtle"
+          className="row-interactive row-glass fade-up flex items-center gap-3 border-t border-line px-5 py-3"
           data-testid="last-capture"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lastShot.url} alt="Last capture" className="row-thumb pop h-10 w-16 rounded border border-line object-cover object-top" />
+          <img src={lastShot.url} alt="Last capture" className="row-thumb pop h-10 w-16 rounded-lg border border-line object-cover object-top" />
           <span className="text-[13px] text-muted">
             Last capture · {new Date(lastShot.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </span>

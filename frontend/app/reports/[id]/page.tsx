@@ -28,14 +28,14 @@ function CompareSlider({ before, after, alt }: { before: string; after: string; 
   }, []);
   const ease = peeking ? "transition-all duration-[400ms] ease-[var(--ease-out)]" : "";
   return (
-    <div className="fade-up group relative overflow-hidden rounded-lg border border-line select-none" data-testid="compare">
+    <div className="fade-up group relative overflow-hidden rounded-[var(--radius-inner)] border border-line select-none" data-testid="compare">
       <ReportImage src={after} alt={`${alt} — annotated`} className="block w-full" />
       <div className={`absolute inset-0 overflow-hidden ${ease}`} style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         <ReportImage src={before} alt={`${alt} — original`} className="block w-full" />
       </div>
       <div className={`pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.2)] ${ease}`} style={{ left: `${pos}%` }}>
         <span
-          className={`absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[#0a3d62] shadow-[0_2px_8px_rgba(0,0,0,.3)] transition-transform duration-200 group-focus-within:ring-3 group-focus-within:ring-accent ${
+          className={`absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-indigo shadow-[0_2px_8px_rgba(0,0,0,.3)] transition-transform duration-200 group-focus-within:ring-3 group-focus-within:ring-accent ${
             dragging ? "scale-110" : "group-hover:scale-105"
           }`}
           aria-hidden="true"
@@ -176,16 +176,17 @@ export default function ReportDetailPage() {
   return (
     <div className="page-enter space-y-5">
       <div>
-        <Link href="/reports" className="group inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-fg">
+        <Link href="/reports" className="btn-secondary btn-sm group">
           <ArrowLeft size={14} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Reports
         </Link>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-heading">{report.title}</h1>
+            <p className="text-eyebrow">Report</p>
+            <h1 className="text-page mt-1.5 text-[26px] sm:text-[32px]">{report.title}</h1>
             <p className="mt-1 text-[13px] text-muted">
               {formatDate(report.created_at)}
               {report.status === "draft" ? (
-                <span className="ml-2 rounded-full bg-warn-soft px-2 py-px text-[11px] font-medium text-warn">Draft</span>
+                <span className="ml-2 rounded-full bg-warn-soft px-2 py-px text-[11px] font-semibold text-warn">Draft</span>
               ) : null}
             </p>
           </div>
@@ -220,13 +221,13 @@ export default function ReportDetailPage() {
       </div>
 
       {message ? (
-        <div role="status" key={message} className="fade-up rounded-lg bg-subtle px-4 py-2.5 text-[13px] text-fg">
+        <div role="status" key={message} className="glass fade-up rounded-2xl px-4 py-2.5 text-[13px] text-fg">
           {message}
         </div>
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="card p-4" aria-label="Screenshot">
+        <section className="card p-4 sm:p-5" aria-label="Screenshot">
           {editing ? (
             <div className="fade-up">
               <label className="label" htmlFor="edit-title">
@@ -277,12 +278,12 @@ export default function ReportDetailPage() {
                   href={view === "annotated" ? annotated : original}
                   target="_blank"
                   rel="noreferrer"
-                  className="fade-up block overflow-hidden rounded-lg transition-shadow hover:shadow-[var(--shadow-hover)]"
+                  className="fade-up block overflow-hidden rounded-[var(--radius-inner)] transition-shadow hover:shadow-[var(--shadow-hover)]"
                 >
                   <ReportImage
                     src={view === "annotated" ? annotated : original}
                     alt={`${view === "annotated" ? "Annotated" : "Original"} screenshot`}
-                    className="block min-h-48 w-full rounded-lg border border-line"
+                    className="block min-h-48 w-full rounded-[var(--radius-inner)] border border-line"
                   />
                 </a>
               )}
@@ -294,7 +295,7 @@ export default function ReportDetailPage() {
         </section>
 
         <aside className="space-y-4">
-          <section className="card p-4">
+          <section className="card p-5">
             <dl className="space-y-3.5">
               <Field label="What was said">{report.transcription || "—"}</Field>
               <Field label="Requested change">{report.requested_change || "—"}</Field>
@@ -302,12 +303,12 @@ export default function ReportDetailPage() {
             </dl>
           </section>
 
-          <section className="card p-4">
-            <p className="label mb-2">Markup</p>
+          <section className="card p-5">
+            <p className="text-eyebrow mb-3">Markup</p>
             {report.annotations.length ? (
               <ol className="stagger -mx-2 space-y-0.5">
                 {report.annotations.map((a, i) => (
-                  <li key={a.id ?? i} className="flex gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-subtle" style={{ "--i": i } as React.CSSProperties}>
+                  <li key={a.id ?? i} className="flex gap-2.5 rounded-xl px-2 py-1.5 text-sm transition-colors hover:bg-subtle" style={{ "--i": i } as React.CSSProperties}>
                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white" style={{ background: a.color }}>
                       {i + 1}
                     </span>
@@ -327,8 +328,8 @@ export default function ReportDetailPage() {
             )}
           </section>
 
-          <section className="card p-4">
-            <p className="label mb-2">Download</p>
+          <section className="card p-5">
+            <p className="text-eyebrow mb-3">Download</p>
             <div className="flex flex-wrap gap-2">
               <a className="btn-secondary btn-sm" href={downloadUrl(report.annotated_url)}>
                 <Download size={14} /> Annotated

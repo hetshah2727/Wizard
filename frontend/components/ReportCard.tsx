@@ -41,21 +41,21 @@ export default function ReportRow({ report, index = 0 }: { report: ReportSummary
     <li style={{ "--i": index } as React.CSSProperties} className={fresh ? "row-new" : undefined}>
       <Link
         href={`/reports/${report.id}`}
-        className="row-interactive group flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-subtle sm:px-5"
+        className="row-interactive row-glass group flex items-center gap-4 px-4 py-3.5 sm:px-6"
         data-testid="report-row"
       >
         <ReportImage
           src={assetUrl(report.thumb_url || report.annotated_url)}
           alt=""
           compact
-          className={`row-thumb h-[54px] w-[90px] shrink-0 rounded-md border border-line object-cover sm:h-[58px] sm:w-[96px] ${
+          className={`row-thumb h-[54px] w-[90px] shrink-0 rounded-2xl border border-line object-cover sm:h-[58px] sm:w-[96px] ${
             report.thumb_url ? "object-center" : "object-top"
           }`}
         />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-medium text-fg sm:truncate">
+          <p className="line-clamp-2 text-[15px] font-semibold tracking-[-0.01em] text-heading sm:truncate">
             {report.title}
-            {fresh ? <span className="ml-2 align-middle text-xs font-semibold text-primary">New</span> : null}
+            {fresh ? <span className="ml-2 inline-block rounded-full bg-[image:var(--grad-action)] px-2 py-px align-middle text-[11px] font-bold text-white">New</span> : null}
           </p>
           {said ? (
             <p className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-[13px] text-faint sm:flex" title={said}>
@@ -78,7 +78,7 @@ export default function ReportRow({ report, index = 0 }: { report: ReportSummary
         <span className="hidden w-24 shrink-0 text-right text-[13px] text-faint sm:block" title={formatDate(report.created_at)}>
           {relativeDate(report.created_at)}
         </span>
-        <ChevronRight className="shrink-0 text-faint transition-colors group-hover:text-fg" />
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-faint transition-all duration-300 group-hover:translate-x-0.5 group-hover:bg-ink group-hover:text-ink-fg"><ChevronRight /></span>
       </Link>
     </li>
   );
