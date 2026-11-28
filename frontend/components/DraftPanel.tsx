@@ -135,7 +135,7 @@ export default function DraftPanel() {
         <span>
           <Kbd>Esc</Kbd> discard
         </span>
-        <span>Or say “save it”, or add more: “Hey Jarvis, also box the footer”.</span>
+        <span>Or say “save it”, or add more: “Hey Wizard, also box the footer”.</span>
       </p>
     </section>
   );

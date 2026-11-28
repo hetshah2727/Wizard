@@ -1,6 +1,6 @@
 """Quiet-voice boost for the microphone stream.
 
-The wake-word model and the VAD both score quiet speech lower, so "hey jarvis" said in a
+The wake-word model and the VAD both score quiet speech lower, so "hey wizard" said in a
 soft voice (or from further away) often never crosses their thresholds. This stage raises
 quiet speech towards a normal speaking level before detection.
 
@@ -10,7 +10,7 @@ quiet speech towards a normal speaking level before detection.
   relative to speech.
 * Gain falls instantly when speech gets louder (no clipping), rises over ~100 ms when it
   gets quieter, and is *held* through silence so a soft speaker is already boosted when
-  they start the next "hey jarvis". Output is hard-limited to [-1, 1].
+  they start the next "hey wizard". Output is hard-limited to [-1, 1].
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ class QuietBoost:
             else:
                 self.env *= self.decay
             # silence (or the envelope fading after speech): hold the current gain, so the next soft
-            # "hey jarvis" starts boosted and pauses never inflate it beyond what speech needed
+            # "hey wizard" starts boosted and pauses never inflate it beyond what speech needed
             if rms < self.floor or self.env < self.floor:
                 want = self.gain
             else:

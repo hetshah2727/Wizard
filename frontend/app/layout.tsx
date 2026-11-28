@@ -4,6 +4,7 @@ import "./globals.css";
 import { AgentProvider } from "@/context/AgentContext";
 import AppHeader from "@/components/AppHeader";
 import FloatingIndicator from "@/components/FloatingIndicator";
+import { FloatingProvider } from "@/components/FloatingWizard";
 import FluidBackdrop from "@/components/FluidBackdrop";
 import InsecureBanner from "@/components/InsecureBanner";
 import Toasts from "@/components/Toasts";
@@ -12,9 +13,8 @@ import Toasts from "@/components/Toasts";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Jarvis · Voice bug reports",
+  title: "Wizard · Voice bug reports",
   description: "Describe a UI bug out loud and get an annotated screenshot and a structured report.",
-  other: { "vva-app": "1" }, // tells the overlay extension not to dock on the agent app itself
 };
 
 export const viewport: Viewport = {
@@ -38,13 +38,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <FluidBackdrop />
         <AgentProvider>
-          <AppHeader />
-          <InsecureBanner />
-          <main id="main" className="mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-            {children}
-          </main>
-          <Toasts />
-          <FloatingIndicator />
+          <FloatingProvider>
+            <AppHeader />
+            <InsecureBanner />
+            <main id="main" className="mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
+              {children}
+            </main>
+            <Toasts />
+            <FloatingIndicator />
+          </FloatingProvider>
         </AgentProvider>
       </body>
     </html>

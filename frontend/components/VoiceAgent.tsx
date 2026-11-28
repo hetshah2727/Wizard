@@ -6,6 +6,7 @@ import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
 import { Orb, STATE_META, StepProgress } from "./AgentStatus";
 import ScreenshotMessage from "./ScreenshotMessage";
 import SessionStart from "./SessionStart";
+import { FloatButton } from "./FloatingWizard";
 import SettingsPopover from "./SettingsPopover";
 import { Alert, Mic, Refresh, Send, Stop, X } from "./icons";
 import { useHotkey } from "./motion";
@@ -33,7 +34,7 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
   if (!chat.length)
     return (
       <div className="px-5 py-10 text-center" data-testid="chat-empty">
-        <p className="text-sm text-muted">{running ? "Say “Hey Jarvis”, then try:" : "Once you start, try saying:"}</p>
+        <p className="text-sm text-muted">{running ? "Say “Hey Wizard”, then try:" : "Once you start, try saying:"}</p>
         <p key={ex} className="fade-up mt-2 text-[17px] font-semibold tracking-[-0.01em] text-heading">
           “{EXAMPLES[ex]}”
         </p>
@@ -60,7 +61,7 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
       )}
       {thinking ? (
         <div className="slide-in-left flex justify-start" data-testid="typing">
-          <div className="typing bubble-agent rounded-[20px] rounded-bl-md px-4 py-3 text-faint" aria-label="Jarvis is working">
+          <div className="typing bubble-agent rounded-[20px] rounded-bl-md px-4 py-3 text-faint" aria-label="Wizard is working">
             <i />
             <i />
             <i />
@@ -75,18 +76,18 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
 /** What the user can do right now, in one sentence. */
 function nextStep(a: ReturnType<typeof useAgent>): string {
   if (!a.running) return "Click Start session — pick the tab you’re testing and allow the microphone. That’s all.";
-  if (a.socketStatus !== "connected" && a.agentState !== "ERROR") return "Connecting to Jarvis…";
+  if (a.socketStatus !== "connected" && a.agentState !== "ERROR") return "Connecting to Wizard…";
   switch (a.agentState) {
     case "IDLE":
       return "Getting speech recognition ready…";
     case "WAITING_FOR_WAKE_WORD":
     case "COMPLETED":
       return a.wake.enabled
-        ? "Say “Hey Jarvis”, then describe the problem."
+        ? "Say “Hey Wizard”, then describe the problem."
         : "Click the mic button or type what’s wrong.";
     case "RECORDING":
       if (a.draft) return "Your turn — say “save it”, or describe another change.";
-      return a.followup ? "Your turn — no need to say “Hey Jarvis”." : "Speak now. I’ll stop when you pause.";
+      return a.followup ? "Your turn — no need to say “Hey Wizard”." : "Speak now. I’ll stop when you pause.";
     case "AWAITING_CONFIRMATION":
       return "Say “save it”, or adjust the markup below and click Save.";
     case "ERROR":
@@ -124,7 +125,7 @@ function Problem() {
     ) : null;
   } else if (a.running && a.socketStatus === "reconnecting") {
     const waited = since ? Math.floor((Date.now() - since) / 1000) : 0;
-    text = `Can’t reach Jarvis — retrying automatically${waited ? ` (${waited}s)` : ""}.`;
+    text = `Can’t reach Wizard — retrying automatically${waited ? ` (${waited}s)` : ""}.`;
     fix =
       waited >= 10 ? (
         <button className="btn-secondary btn-sm" onClick={a.retryConnection}>
@@ -187,7 +188,7 @@ export default function VoiceAgent() {
             {orb}
           </button>
         ) : canRecord ? (
-          <button type="button" className="orb-button" onClick={a.recordStart} aria-label="Talk to Jarvis" title="Talk to Jarvis">
+          <button type="button" className="orb-button" onClick={a.recordStart} aria-label="Talk to Wizard" title="Talk to Wizard">
             {orb}
           </button>
         ) : (
@@ -203,7 +204,8 @@ export default function VoiceAgent() {
             {nextStep(a)}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FloatButton />
           <button className="btn-secondary btn-sm" onClick={a.stop}>
             <Stop size={13} /> Stop
           </button>

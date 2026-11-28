@@ -4,7 +4,6 @@ import Link from "next/link";
 import { AnimatePresence, animate, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
-import { useLocalExtension } from "@/hooks/useEnvironment";
 import { markPlan, prefersReducedMotion, type MarkStep } from "@/lib/capturePlan";
 import { strokeFor, strokeToPath } from "@/lib/pencil";
 import type { CapturePhase, CaptureRun } from "@/hooks/useVoiceAgent";
@@ -14,8 +13,8 @@ import { Alert, Camera, Check, External, Mic, Pencil, Scan, X } from "./icons";
 /*
  * The capture stage: a floating, non-blocking card in the agent app that plays the whole run on
  * the captured COPY of the shared tab — freeze → inspect → stylus marks the AI-detected element →
- * comment callout → final screenshot. A web page can't draw over another site's tab; on the tab
- * itself the browser extension shows its own overlay. Nothing here touches the shared site.
+ * comment callout → final screenshot. A web page can't draw over another site's tab, so the
+ * marks are always played here (and the floating ball shows the result). Nothing touches the shared site.
  */
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -61,13 +60,6 @@ export function CaptureStageView({ run, onDismiss }: { run: CaptureRun | null; o
   );
 }
 
-/** Extension 1.6+ draws the pencil on the shared tab itself; then this card doesn't repeat it. */
-function useMarksOnTab(): boolean {
-  const ext = useLocalExtension();
-  if (ext.state !== "present" || !ext.connected || !ext.version) return false;
-  const [maj, min] = ext.version.split(".").map((n) => parseInt(n, 10) || 0);
-  return maj > 1 || (maj === 1 && min >= 6);
-}
 
 function useElapsed(since: number, live: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -81,7 +73,7 @@ function useElapsed(since: number, live: boolean) {
 
 function StageCard({ run, onDismiss }: { run: CaptureRun; onDismiss: () => void }) {
   const working = run.phase !== "done" && run.phase !== "error";
-  const onTab = useMarksOnTab();
+  const onTab = false; // marks are drawn here; nothing is drawn inside the shared site
   const ui = run.phase === "marking" && onTab ? { ...PHASE_UI.marking, label: "Marking on your shared tab" } : PHASE_UI[run.phase];
   const elapsed = useElapsed(run.startedAt, working);
   const warn = run.phase === "done" && run.analysis && run.analysis.status !== "success" ? run.analysis.message : null;
@@ -279,7 +271,6 @@ function Viewport({ run, onTab }: { run: CaptureRun; onTab: boolean }) {
         </AnimatePresence>
 
         {/* mark: stylus traces the AI-detected element, then the comment pops in beside it */}
-        {/* with the extension, the stylus draws on the shared tab; here we just wait for the reveal */}
         {run.phase === "marking" && onTab && !revealed ? (
           <motion.div
             className="absolute inset-0 grid place-items-center bg-black/25"

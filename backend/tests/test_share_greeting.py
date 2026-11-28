@@ -1,4 +1,4 @@
-"""Tab sharing starts -> Jarvis greets and then listens for the answer without the wake word."""
+"""Tab sharing starts -> Wizard greets and then listens for the answer without the wake word."""
 
 import asyncio
 

@@ -5,7 +5,7 @@ import { useAgent } from "@/context/AgentContext";
 import { useSecureContext } from "@/hooks/useEnvironment";
 import { Camera, Monitor } from "./icons";
 
-/** The shared tab: live preview, plus the last frame Jarvis captured from it. */
+/** The shared tab: live preview, plus the last frame Wizard captured from it. */
 export default function ScreenCapture() {
   const a = useAgent();
   const { screen, lastShot } = a;
@@ -58,7 +58,7 @@ export default function ScreenCapture() {
                 {!secure || !screen.supported
                   ? "Screen sharing needs the secure version of this page in Chrome, Edge or Firefox."
                   : a.running
-                    ? "Not sharing. Share a tab so Jarvis can capture it."
+                    ? "Not sharing. Share a tab so Wizard can capture it."
                     : "The tab you share appears here."}
               </p>
             </div>

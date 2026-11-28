@@ -25,7 +25,7 @@ export function BrandMark({ size = 30 }: { size?: number }) {
   );
 }
 
-/** One glanceable answer to "is Jarvis on, and what is it doing?" — visible on every page. */
+/** One glanceable answer to "is Wizard on, and what is it doing?" — visible on every page. */
 function StatusPill() {
   const a = useAgent();
   const meta = STATE_META[a.agentState] ?? STATE_META.IDLE;
@@ -50,7 +50,7 @@ function StatusPill() {
       href="/dashboard"
       className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-secondary px-3 text-[13px] font-medium text-muted transition-[background-color,color,transform] duration-300 hover:-translate-y-px hover:bg-secondary-hover hover:text-fg"
       data-testid="header-session"
-      aria-label={`Jarvis: ${label}`}
+      aria-label={`Wizard: ${label}`}
     >
       <span className="relative grid h-2.5 w-2.5 place-items-center" aria-hidden="true">
         {live ? <span className={`absolute inset-0 animate-ping rounded-full opacity-50 ${tone}`} /> : null}
@@ -78,11 +78,11 @@ export default function AppHeader() {
     <header className="app-header sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4" data-condensed={scrolled ? "1" : "0"}>
       {/* a floating glass pill, like the tiles in the reference */}
       <div className="bar glass mx-auto flex h-14 max-w-6xl items-center gap-2 rounded-full py-2 pr-2 pl-3 sm:gap-6 sm:pl-4">
-        <Link href="/dashboard" className="group flex shrink-0 items-center gap-2.5 rounded-full" aria-label="Jarvis home">
+        <Link href="/dashboard" className="group flex shrink-0 items-center gap-2.5 rounded-full" aria-label="Wizard home">
           <span className="transition-transform duration-500 ease-[var(--ease-spring)] group-hover:scale-110 group-hover:rotate-12">
             <BrandMark />
           </span>
-          <span className="hidden text-[17px] font-bold tracking-[-0.03em] text-heading min-[400px]:inline">Jarvis</span>
+          <span className="hidden text-[17px] font-bold tracking-[-0.03em] text-heading min-[400px]:inline">Wizard</span>
         </Link>
         <nav className="relative flex gap-1" aria-label="Main" ref={nav.ref}>
           <span className="slider-thumb bg-ink" style={nav.style} aria-hidden="true" />

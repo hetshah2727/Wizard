@@ -305,7 +305,7 @@ class AgentSession:
             names.append(f"“{settings.wake_phrase.title()}”")
         if self._oww:
             names += [f"“{m.replace('_', ' ').title()}”" for m in settings.wake_model_list if "/" not in m and "\\" not in m]
-        names = list(dict.fromkeys(names))  # "Hey Jarvis" is both the phrase and the model: say it once
+        names = list(dict.fromkeys(names))  # a phrase that is also a model name is only said once
         return f"Say {' or '.join(names) or 'the wake word'} to start."
 
     async def _delayed_listen(self, delay: float, only_if: AgentState) -> None:
@@ -491,7 +491,7 @@ class AgentSession:
             m = match_wake_phrase(res.text)
             if not m or self.mode != "listen":
                 return
-            # "Hey Visual, capture this…" in one breath: the command already started inside this
+            # "Hey Wizard, capture this…" in one breath: the command already started inside this
             # segment, so keep it and continue recording until the normal end-of-command silence.
             inline = len(audio) > len(head) + SAMPLE_RATE * 0.5 or len(m.remainder.split()) >= 2
             seed = [audio] if inline else []
@@ -802,7 +802,7 @@ class AgentSession:
 
 
 _SPOKEN_ERRORS = {
-    "no_speech": "I didn't hear anything. Say hey visual when you're ready.",
+    "no_speech": "I didn't hear anything. Say hey wizard when you're ready.",
     "transcription_failed": "Sorry, I couldn't make that out. Could you say it again?",
     "empty_transcription": "Sorry, I couldn't make that out. Could you say it again?",
     "screen_not_shared": "Please share the browser tab you want me to look at first.",

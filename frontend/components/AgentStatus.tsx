@@ -7,7 +7,7 @@ type Mood = "off" | "idle" | "listen" | "think" | "speak" | "confirm" | "error";
 /** Plain-language copy for every agent state. */
 export const STATE_META: Record<AgentStateName, { label: string; mood: Mood; busy?: boolean; step?: number }> = {
   IDLE: { label: "Starting up", mood: "think" },
-  WAITING_FOR_WAKE_WORD: { label: "Listening for “Hey Jarvis”", mood: "idle" },
+  WAITING_FOR_WAKE_WORD: { label: "Listening for “Hey Wizard”", mood: "idle" },
   RECORDING: { label: "Listening to you", mood: "listen", busy: true },
   TRANSCRIBING: { label: "Understanding", mood: "think", busy: true, step: 1 },
   CAPTURING_SCREEN: { label: "Capturing the tab", mood: "think", busy: true, step: 2 },

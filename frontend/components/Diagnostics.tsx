@@ -1,7 +1,7 @@
 "use client";
 
 import { useAgent } from "@/context/AgentContext";
-import { useLocalExtension, useOverlayStatus } from "@/hooks/useEnvironment";
+import { useFloating } from "./FloatingWizard";
 import { ChevronRight } from "./icons";
 
 function Row({ k, v, tone }: { k: string; v: React.ReactNode; tone?: "ok" | "bad" }) {
@@ -13,11 +13,10 @@ function Row({ k, v, tone }: { k: string; v: React.ReactNode; tone?: "ok" | "bad
   );
 }
 
-/** Technical detail for whoever is debugging Jarvis — tucked inside Settings, collapsed by default. */
+/** Technical detail for whoever is debugging Wizard — tucked inside Settings, collapsed by default. */
 export default function Diagnostics() {
   const a = useAgent();
-  const overlay = useOverlayStatus(8000);
-  const ext = useLocalExtension();
+  const floating = useFloating();
   const vision = a.config?.vision;
   return (
     <details className="group collapsible" data-testid="diagnostics">
@@ -36,13 +35,9 @@ export default function Diagnostics() {
           <Row k="Vision" v={vision ? `${vision.provider} ${vision.model}${vision.available ? "" : ` · ${vision.reason}`}` : "—"} tone={vision ? (vision.available ? "ok" : "bad") : undefined} />
           <Row k="Gemini consent" v={a.cloudConsent ? "given" : "not given"} />
           <Row
-            k="Assistant (this browser)"
-            v={ext.state === "present" ? `v${ext.version} · ${ext.connected ? "connected" : "not connected"}` : ext.state === "checking" ? "checking…" : "not installed"}
-            tone={ext.state === "present" && ext.connected ? "ok" : ext.state === "missing" ? "bad" : undefined}
-          />
-          <Row
-            k="Assistants (all browsers)"
-            v={overlay ? `${overlay.connected} connected${overlay.versions.length ? ` · v${overlay.versions.join(", v")}` : ""} · current v${overlay.expected_version}` : "—"}
+            k="Floating ball"
+            v={!floating.supported ? "not supported in this browser (use Chrome or Edge)" : floating.isOpen ? "open" : "closed"}
+            tone={floating.isOpen ? "ok" : undefined}
           />
           <Row k="Session" v={a.sessionId ? a.sessionId.slice(0, 12) : "—"} />
         </dl>

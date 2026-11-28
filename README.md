@@ -1,8 +1,8 @@
-# Voice-to-Visual Agent
+# Wizard (Voice-to-Visual Agent)
 
 Speak a UI bug, get an annotated screenshot and a structured bug report.
 
-You share a browser tab, say **"Hey Visual"**, then say something like *"Capture this screen and circle the login button. It should be green."* The agent then:
+You share a browser tab, say **"Hey Wizard"**, then say something like *"Capture this screen and circle the login button. It should be green."* The agent then:
 
 1. records the instruction,
 2. transcribes it locally,
@@ -47,12 +47,12 @@ save (REST PUT) ─────────────────────�
   - Wake-word detection, voice activity detection (VAD) and speech-to-text all run on your machine.
   - Microphone audio is never sent to Gemini or any other cloud service.
   - Raw audio is not stored unless you set `RETAIN_AUDIO=true`.
-- **Wake word, two local engines.** You can enable both at once.
-  - **openWakeWord** neural models. The default model is `hey_jarvis`; you can also use a custom `hey_visual.onnx` (see below).
-  - **Soft voices.** Quiet microphone input is boosted (up to 4×, `INPUT_MAX_GAIN`) before wake-word and speech detection, and the wake threshold is `0.4`, so a lower-voiced "Hey Jarvis" still wakes the agent. Loud speech is never changed, and background hiss doesn't raise the gain. "Hey Jarvis" is also a transcript-spotting phrase, as a backup for the neural model.
-  - **Greeting on share.** When you start sharing a tab, Jarvis says "Hey! Jarvis this side. Tell me what you want me to mark." and then records your answer straight away, with no wake word, for up to 12 seconds (`SHARE_GREETING`, `SHARE_GREETING_REPLY_SECONDS`). If you say nothing, it goes back to waiting for "Hey Jarvis".
+- **Wake word: "Hey Wizard".** Two local engines are available; the default is the transcript engine alone.
+  - **Transcript spotting** (default): short speech segments are transcribed locally by Whisper and fuzzily matched against `WAKE_PHRASE` and its aliases. It needs no training, and you can say the wake phrase and the command in one breath. When the phrase starts with an address word ("hey", "hi", "okay"…), what was heard must start with one too, so ordinary speech like "the setup wizard" never wakes the agent.
+  - **openWakeWord** neural models (optional). There is no pretrained "hey wizard" model, so this engine is off until you train one (see below).
+  - **Soft voices.** Quiet microphone input is boosted (up to 4×, `INPUT_MAX_GAIN`) before wake-word and speech detection, and the wake threshold is `0.4`, so a lower-voiced "Hey Wizard" still wakes the agent. Loud speech is never changed, and background hiss doesn't raise the gain.
+  - **Greeting on share.** When you start sharing a tab, Wizard says "Hey! Wizard this side. Tell me what you want me to mark." and then records your answer straight away, with no wake word, for up to 12 seconds (`SHARE_GREETING`, `SHARE_GREETING_REPLY_SECONDS`). If you say nothing, it goes back to waiting for "Hey Wizard".
   - **Accurate marks.** Every box from the AI is checked against the screenshot before it is drawn. The text on screen (for example "TOTAL INVOICED") and the real card and button edges are used to move a misplaced mark onto its element and to tighten a loose one (`VISION_REFINE`). Saying "redo the circles" or "they're in the wrong place" re-locates the marks on the current draft.
-  - **Transcript keyword spotting.** Short speech segments are transcribed with Whisper and fuzzy-matched against `WAKE_PHRASE` ("Hey Visual", including mishearings such as "Hey Vishal"). This needs no training. You can say the wake phrase and the command in one breath.
 - **Command understanding.**
   - A deterministic parser handles these intents: `capture_screen`, `annotate_element`, `highlight_region`, `add_comment`, `save_report` and `cancel`.
   - It extracts the target and the requested change, builds a reviewer comment, and picks a sensible default shape.
@@ -70,11 +70,11 @@ save (REST PUT) ─────────────────────�
   - Six annotation types: circle, rectangle, arrow, comment callout, highlight region and numbered marker.
   - Each annotation gets a numbered label and a comment callout, with collision-aware label placement.
   - Line widths and font sizes scale with the screenshot resolution.
-  - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` / `extension/pencil.js` mirror `backend/annotation/pencil.py` exactly.
+  - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` mirrors `backend/annotation/pencil.py` exactly.
   - The original image is never modified.
 - **Capture experience** (synchronised with the real pipeline: frame grabbed → AI inspecting → AI boxes arrive → report ready).
   - **In the agent app:** a floating, non-blocking capture card (Framer Motion) freezes the captured frame with a shutter flash, glowing brackets and a scan beam. A grid and scanner run while the AI inspects. A coloured-pencil stylus then traces each AI-detected element at its real coordinates, a comment callout with your instruction springs in beside it, and the final baked screenshot is revealed and delivered to the chat.
-  - **On the shared tab (extension 1.6.0):** a frozen still of the tab, glowing selection, flash, brackets and scan beam, then the snip flies into the assistant while the AI inspects. When the AI's boxes arrive, a frozen copy of the screenshot covers the tab (click-through) and the stylus draws on it at the element's real position, the callout pops in, the final screenshot is revealed and flies into the chat. With the extension, the app's card doesn't repeat the stylus; without it (or if the tab isn't on screen) the stylus plays in the card/bubble instead. A web page can't draw over another site's tab, so this part needs the extension; nothing is ever drawn into the site itself.
+  - **Over the shared tab (no extension):** the agent ball floats above the tab you are testing in a browser-native Picture-in-Picture window (Chrome / Edge 116+). It shows the live state (listening, recording, working), your mic level, the conversation and each annotated screenshot, and you can tap it to talk or save/discard the draft. It is a separate window, so it never appears in the tab-capture screenshots. The capture animation and stylus marking play in the app's capture card. A web page can't draw inside another site's tab, so nothing is ever drawn into the site itself.
   - Loading, inspecting, marking, success and error states; `prefers-reduced-motion` skips the motion.
 - **Screenshot in the conversation.**
   - After each capture, the annotated screenshot appears in the chat (in the app and in the on-page panel) next to what you said and each annotation's comment.
@@ -187,22 +187,13 @@ To use a local database instead, delete the `SSH_TUNNEL_HOST` value and point `D
 - **Main tab:** host `localhost`, port `5432`, database `voice_visual`, user `whisper`, with the password from `DATABASE_URL`.
 - **SSH tab:** enable *Use SSH Tunnel*, host = your `SSH_TUNNEL_HOST`, port `22`, user = your `SSH_TUNNEL_USER`, authentication *Password* (or key).
 
-### 5. On-page agent logo (browser extension, one-time install)
+### 5. The agent ball over your tab (nothing to install)
 
-A web page can't draw on top of another site's tab, so the agent logo that sits beside the page you are capturing comes from a small extension in `extension/`.
+There is no extension. When you click **Start session**, Wizard opens the tab picker and then floats its ball in a small always-on-top Picture-in-Picture window, so it stays visible over the tab you are testing. If the browser doesn't let both open from one click, use **Float over my tab** in the session panel.
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select the `voice-visual-agent/extension` folder.
-
-The logo appears docked on the right edge of every page while the agent is running, and you can drag it to move it. It shows:
-
-- green rings while it is listening for "Hey Visual";
-- red pulsing while it records your instruction;
-- a spinner while it transcribes and finds the element;
-- your transcript and the result ("Marked 1 element ✓").
-
-The logo hides itself at the moment the screenshot is taken, so it never appears in your reports. Once the frame has been grabbed, it plays a Snipping-Tool-style capture animation (dim, selection, shutter flash) on its own overlay layer above the tab; the page itself is never modified, and the overlay hides again whenever a new frame is about to be grabbed. It is read-only: it receives status from `ws://localhost:8000/ws/status`, and it never captures audio or touches the page's content. After changing the extension's code, click its reload ↻ button on the extensions page.
+- Needs Chrome or Edge 116+ on desktop (Document Picture-in-Picture). Other browsers still work, without the floating ball.
+- The ball shows green rings while listening for "Hey Wizard", reacts to your voice while recording, spins while it works, and shows the conversation and annotated screenshots. Tap it to talk; **Save report** / ✕ act on the draft.
+- It is its own window, so it is never in your screenshots. If you present through a meeting app, share your **entire screen** for viewers to see the ball; a shared tab or window shows only that tab.
 
 ### Talking with the agent (Groq)
 
@@ -227,13 +218,13 @@ With a Groq key in `.env` (`groq_api=` or `GROQ_API_KEY=`), a conversation works
    - The tab picker opens first, because browsers only allow screen sharing directly from a click.
    - If you cancel it, use **Share tab** later.
 3. Turn on **Allow sending screenshots to Google Gemini** if you want AI element detection.
-4. Say **"Hey Visual"** (or "Hey Jarvis"), wait for the status to change to *Recording*, and give your instruction. A short pause ends it.
-   - You can also say everything in one breath: *"Hey Visual, capture this screen and circle the login button, it should be green."*
+4. Say **"Hey Wizard"**, wait for the status to change to *Recording*, and give your instruction. A short pause ends it.
+   - You can also say everything in one breath: *"Hey Wizard, capture this screen and circle the login button, it should be green."*
 5. Review the draft:
    - drag boxes to move or resize them, or draw new ones;
    - edit comments;
    - accept suggestions.
-6. To finish, say **"Hey Visual … save this report"** or click **Save report**. You can discard the draft instead by voice ("cancel") or with **Discard**.
+6. To finish, say **"Hey Wizard … save this report"** or click **Save report**. You can discard the draft instead by voice ("cancel") or with **Discard**.
 7. Open **Report history** to download the original PNG, the annotated PNG and the JSON report.
 
 Example commands:
@@ -250,12 +241,12 @@ Example commands:
 
 When a draft is open, annotation commands add to the same screenshot. Say "capture" to take a new screenshot.
 
-### Training a real "Hey Visual" openWakeWord model (optional)
+### Training a real "Hey Wizard" openWakeWord model (optional)
 
-The transcript engine already recognises "Hey Visual" with no training. To also use a neural detector for it:
+The transcript engine already recognises "Hey Wizard" with no training. To also use a neural detector for it:
 
 1. Train a model with the openWakeWord automatic training notebook (<https://github.com/dscripka/openWakeWord#training-new-models>). It generates synthetic speech for the phrase.
-2. Download the `.onnx` file and set `WAKE_WORD_MODELS=hey_jarvis,C:/models/hey_visual.onnx`.
+2. Download the `.onnx` file and set `WAKE_WORD_MODELS=C:/models/hey_wizard.onnx` and `WAKE_WORD_ENGINES=openwakeword,transcript`.
 3. To use only the neural engine, set `WAKE_WORD_ENGINES=openwakeword`.
 
 ## API
@@ -343,9 +334,8 @@ The backend suite covers:
 
 ## Limitations and trade-offs
 
-- **Wake word.** openWakeWord has no pretrained "Hey Visual" model.
-  - "Hey Visual" is detected by local Whisper keyword spotting. That adds about 0.3–0.7 s of latency and runs Whisper on every short speech segment while the agent is idle.
-  - The neural engine uses `hey_jarvis` until you train a custom model.
+- **Wake word.** openWakeWord has no pretrained "Hey Wizard" model.
+  - "Hey Wizard" is detected by local Whisper keyword spotting. That adds about 0.3–0.7 s of latency and runs Whisper on every short speech segment while the agent is idle.
 - **Accuracy depends on the model.**
   - The default `base` Whisper model is fast on CPU (about 0.6 s for a 5 s command). It is less accurate for accents and Hinglish; `WHISPER_MODEL=small` is more accurate but slower.
   - Element localisation quality depends on the Gemini model you choose. That is why low-confidence results are only shown as suggestions.

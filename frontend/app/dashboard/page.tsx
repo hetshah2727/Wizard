@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import CaptureStage from "@/components/CaptureStage";
 import DraftPanel from "@/components/DraftPanel";
 import EmptyState from "@/components/EmptyState";
-import ExtensionUpdateBanner from "@/components/ExtensionUpdateBanner";
 import ReportRow from "@/components/ReportCard";
 import ScreenCapture from "@/components/ScreenCapture";
 import VoiceAgent from "@/components/VoiceAgent";
@@ -49,7 +48,7 @@ export default function DashboardPage() {
 
       {loadError ? (
         <div role="alert" className="fade-up flex flex-wrap items-center gap-3 rounded-2xl border border-danger/15 bg-danger-soft px-4 py-3 text-sm text-fg backdrop-blur-xl">
-          <span className="flex-1">Can’t reach Jarvis right now.</span>
+          <span className="flex-1">Can’t reach Wizard right now.</span>
           <button
             className="btn-secondary btn-sm"
             onClick={() => {
@@ -62,7 +61,6 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      <ExtensionUpdateBanner />
       <DraftPanel />
 
       {/* the one primary surface: conversation on the left, the tab you're testing on the right */}

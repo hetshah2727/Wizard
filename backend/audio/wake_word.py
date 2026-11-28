@@ -5,11 +5,11 @@ Two complementary local engines are supported (configure WAKE_WORD_ENGINES):
 ``openwakeword``
     Neural wake-word models from openWakeWord running on 80 ms frames. Ships
     with pretrained phrases (hey_jarvis, alexa, hey_mycroft, ...). A custom
-    "hey visual" model trained with the openWakeWord training notebook can be
+    "hey wizard" model trained with the openWakeWord training notebook can be
     used by pointing WAKE_WORD_MODELS to its .onnx file.
 
 ``transcript``
-    Keyword spotting for the configured WAKE_PHRASE ("hey visual"): short VAD
+    Keyword spotting for the configured WAKE_PHRASE ("hey wizard"): short VAD
     speech segments are transcribed locally by faster-whisper and fuzzily
     matched. Requires no training and lets users say the wake phrase and the
     command in a single breath.
@@ -111,6 +111,11 @@ class OpenWakeWordDetector:
 # --------------------------------------------------------------------------- transcript KWS
 _WORD_RE = re.compile(r"[a-z0-9']+")
 
+# Words people use to address the agent. When a wake phrase starts with one ("hey wizard"), what was
+# heard must start with one too. Otherwise ordinary speech like "the wizard" or "this wizard step",
+# which is fuzzily close to "hey wizard", would wake the agent; the name itself stays fuzzy.
+_ADDRESS_WORDS = {"hey", "hay", "hei", "heh", "hi", "hiya", "heya", "hello", "ok", "okay", "oh"}
+
 
 def _words(text: str) -> list[str]:
     return _WORD_RE.findall(text.lower())
@@ -143,6 +148,8 @@ def match_wake_phrase(text: str, phrases: list[str] | None = None,
             for size in (n, n + 1, max(1, n - 1)):
                 cand = words[start:start + size]
                 if not cand:
+                    continue
+                if n > 1 and pw[0] in _ADDRESS_WORDS and cand[0] not in _ADDRESS_WORDS:
                     continue
                 ratio = SequenceMatcher(None, " ".join(cand), target).ratio()
                 if ratio >= min_ratio and (best is None or ratio > best.ratio):

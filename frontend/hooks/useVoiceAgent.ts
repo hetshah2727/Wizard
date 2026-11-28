@@ -315,9 +315,8 @@ export function useVoiceAgent() {
 
   // ------------------------------------------------------------------ screenshot handling
   const grabFrame = useCallback(async (): Promise<CapturedFrame> => {
-    // The on-page overlay (browser extension) hides itself on the same event; give the
-    // shared tab a moment to repaint so the agent logo never appears in the screenshot.
-    await new Promise((r) => setTimeout(r, 450));
+    // The floating ball lives in its own Picture-in-Picture window, never inside the shared tab,
+    // so tab-capture frames are clean without waiting for anything to hide.
     const frame = await screenRef.current.captureFrame();
     setLastShot((prev) => {
       if (prev) URL.revokeObjectURL(prev.url);
@@ -552,7 +551,7 @@ export function useVoiceAgent() {
         setSocketStatus(s);
         if (s === "reconnecting") {
           setAgentState("ERROR");
-          setDetail("Connection to Jarvis lost — reconnecting…");
+          setDetail("Connection to Wizard lost — reconnecting…");
         }
       },
     });
@@ -610,14 +609,14 @@ export function useVoiceAgent() {
         setSocketStatus(s);
         if (s === "reconnecting") {
           setAgentState("ERROR");
-          setDetail("Connection to Jarvis lost — reconnecting…");
+          setDetail("Connection to Wizard lost — reconnecting…");
         }
       },
     });
     old.close();
     socketRef.current = socket;
     socket.connect();
-    addLog("Reconnecting to Jarvis");
+    addLog("Reconnecting to Wizard");
   }, [addLog]);
 
   const recordStart = useCallback(() => socketRef.current?.send({ type: "record.start" }), []);

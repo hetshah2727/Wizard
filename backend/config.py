@@ -55,7 +55,7 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------- speech-to-text
     whisper_model: str = "small"  # tiny | base | small | medium | large-v3 | path
-    wake_whisper_model: str = "base"  # fast model used only for "Hey Visual" spotting
+    wake_whisper_model: str = "base"  # fast model used only for "Hey Wizard" spotting
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 0  # 0 => ctranslate2 default
     whisper_language: str = "en"  # "en", "hi", or "auto"
@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     groq_tts_model: str = "canopylabs/orpheus-v1-english"
     groq_tts_voice: str = "hannah"
     groq_timeout_seconds: float = 20.0
-    share_greeting: str = "Hey! Jarvis this side. Tell me what you want me to mark."  # spoken when tab sharing starts ("" = off)
+    share_greeting: str = "Hey! Wizard this side. Tell me what you want me to mark."  # spoken when tab sharing starts ("" = off)
     share_greeting_reply_seconds: float = 12.0  # how long to wait for an answer to the greeting
     voice_followup_seconds: float = 6.0  # after the agent asks a question, listen this long without wake word
 
@@ -85,19 +85,20 @@ class Settings(BaseSettings):
     # Comma separated list of engines: "openwakeword", "transcript".
     #   openwakeword -> neural wake word models (pretrained or custom .onnx)
     #   transcript   -> local Whisper keyword spotting of WAKE_PHRASE on short
-    #                   VAD speech segments (works for "Hey Visual" with no training)
-    wake_word_engines: str = "openwakeword,transcript"
-    wake_phrase: str = "hey jarvis"
-    # "hey jarvis" too: it is the neural model's phrase, so the transcript engine backs it up when
-    # the model's score is borderline (quiet voice, distance, accent)
-    wake_phrase_aliases: str = ("hey visual,hey vishal,hey visuals,hi visual,hey bisual,a visual,hey wizual,"
-                                "hey jarvis,hi jarvis,hey jarvis's,a jarvis,hey jervis,ok jarvis")
-    wake_word_models: str = "hey_jarvis"  # names of pretrained models or paths to .onnx/.tflite
+    #                   VAD speech segments (works for any phrase, no training)
+    # "Hey Wizard" has no pretrained openWakeWord model, so it runs on the transcript engine alone.
+    # To add the neural engine, train a hey_wizard .onnx and list it in WAKE_WORD_MODELS.
+    wake_word_engines: str = "transcript"
+    wake_phrase: str = "hey wizard"
+    # how Whisper tends to hear "hey wizard" (fuzzy matching covers small slips on top of these)
+    wake_phrase_aliases: str = ("hi wizard,hey wizards,hey wizard's,ok wizard,okay wizard,"
+                                "hey whizzard,hey wizzard,hey vizard,hey wizar,hey wizerd")
+    wake_word_models: str = "hey_jarvis"  # only used if "openwakeword" is added to WAKE_WORD_ENGINES
     wake_word_threshold: float = 0.4  # openWakeWord score; lower = catches softer voices, more false wakes
     wake_transcript_min_ratio: float = 0.78
 
     # Boost quiet microphone input (max gain, 1 = off) before wake-word/VAD/recording so a soft
-    # "hey jarvis" still triggers. Only boosts; loud speech is unchanged.
+    # "hey wizard" still triggers. Only boosts; loud speech is unchanged.
     input_max_gain: float = 4.0
 
     # ------------------------------------------------------------------- VAD

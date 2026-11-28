@@ -82,14 +82,14 @@ export default function SettingsPopover() {
             <Toggle
               checked={a.wake.enabled}
               onChange={a.setWakeEnabled}
-              label="Listen for “Hey Jarvis”"
+              label="Listen for “Hey Wizard”"
               hint="Off: use the mic button or type instead."
             />
             <Toggle
               checked={a.voice.enabled}
               onChange={a.voice.setEnabled}
               label="Spoken replies"
-              hint="Jarvis answers out loud and waits for your reply."
+              hint="Wizard answers out loud and waits for your reply."
             />
             <Toggle
               checked={a.cloudConsent}
@@ -104,7 +104,7 @@ export default function SettingsPopover() {
           </div>
           <p className="mt-2 text-xs text-faint">
             Speech recognition:{" "}
-            {a.config?.stt?.provider === "groq" ? "Groq (only what you say after “Hey Jarvis”)" : "on this server"}.
+            {a.config?.stt?.provider === "groq" ? "Groq (only what you say after “Hey Wizard”)" : "on this server"}.
           </p>
           <div className="mt-3 border-t border-line pt-1">
             <Diagnostics />
