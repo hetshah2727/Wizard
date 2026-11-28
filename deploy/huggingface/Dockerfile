@@ -34,5 +34,7 @@ RUN python -c "from faster_whisper import WhisperModel as W; \
 [W(m, device='cpu', compute_type='int8', download_root='/home/user/models/whisper') for m in ('small', 'base')]"
 
 EXPOSE 7860
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7860", \
-     "--proxy-headers", "--forwarded-allow-ips", "*", "--ws-max-size", "1048576"]
+# The host sets $PORT (Render: 10000, Railway/Koyeb: their own); Hugging Face always expects 7860,
+# so that stays the default. Shell form so $PORT expands at container start, not at build time.
+CMD python -m uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860} \
+    --proxy-headers --forwarded-allow-ips '*' --ws-max-size 1048576
