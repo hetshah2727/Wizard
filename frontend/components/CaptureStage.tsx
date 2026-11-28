@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, animate, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
+import { usePenOnTab } from "@/hooks/useEnvironment";
 import { markPlan, prefersReducedMotion, type MarkStep } from "@/lib/capturePlan";
 import { strokeFor, strokeToPath } from "@/lib/pencil";
 import type { CapturePhase, CaptureRun } from "@/hooks/useVoiceAgent";
@@ -13,8 +14,8 @@ import { Alert, Camera, Check, External, Mic, Pencil, Scan, X } from "./icons";
 /*
  * The capture stage: a floating, non-blocking card in the agent app that plays the whole run on
  * the captured COPY of the shared tab — freeze → inspect → stylus marks the AI-detected element →
- * comment callout → final screenshot. A web page can't draw over another site's tab, so the
- * marks are always played here (and the floating ball shows the result). Nothing touches the shared site.
+ * comment callout → final screenshot. The marks always play here; with the Wizard pen extension the
+ * pencil also draws them on the shared tab itself, on the same timeline.
  */
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -71,10 +72,16 @@ function useElapsed(since: number, live: boolean) {
   return Math.max(0, (now - since) / 1000);
 }
 
-function StageCard({ run, onDismiss }: { run: CaptureRun; onDismiss: () => void }) {
+/**
+ * One capture run. `compact` is the floating ball's version (about 280px wide): no step bar, timer or
+ * footer actions; the ball shows its own Save / Discard.
+ */
+export function StageCard({ run, onDismiss, compact = false }: { run: CaptureRun; onDismiss: () => void; compact?: boolean }) {
   const working = run.phase !== "done" && run.phase !== "error";
-  const onTab = false; // marks are drawn here; nothing is drawn inside the shared site
-  const ui = run.phase === "marking" && onTab ? { ...PHASE_UI.marking, label: "Marking on your shared tab" } : PHASE_UI[run.phase];
+  // The stylus always plays in this card; with the Wizard pen it also draws on the shared tab at the same time.
+  const penOnTab = usePenOnTab();
+  const onTab = false;
+  const ui = run.phase === "marking" && penOnTab ? { ...PHASE_UI.marking, label: "Marking here and on your tab" } : PHASE_UI[run.phase];
   const elapsed = useElapsed(run.startedAt, working);
   const warn = run.phase === "done" && run.analysis && run.analysis.status !== "success" ? run.analysis.message : null;
 
@@ -116,9 +123,9 @@ function StageCard({ run, onDismiss }: { run: CaptureRun; onDismiss: () => void 
                 {run.phase === "inspecting" && run.target ? <span className="font-normal text-muted"> · finding “{run.target}”</span> : null}
               </motion.p>
             </AnimatePresence>
-            <Progress phase={run.phase} />
+            {compact ? null : <Progress phase={run.phase} />}
           </div>
-          <span className="shrink-0 font-mono text-[11px] text-faint tabular-nums">{working ? `${elapsed.toFixed(1)}s` : ""}</span>
+          {compact ? null : <span className="shrink-0 font-mono text-[11px] text-faint tabular-nums">{working ? `${elapsed.toFixed(1)}s` : ""}</span>}
           <button type="button" className="btn-icon h-7 w-7 shrink-0" onClick={onDismiss} aria-label="Close capture preview">
             <X size={14} />
           </button>
@@ -141,7 +148,7 @@ function StageCard({ run, onDismiss }: { run: CaptureRun; onDismiss: () => void 
             </p>
           ) : null}
           <AnimatePresence>
-            {run.phase === "done" && run.report ? (
+            {run.phase === "done" && run.report && !compact ? (
               <motion.div
                 className="flex flex-wrap gap-2"
                 initial={{ opacity: 0, y: 6 }}

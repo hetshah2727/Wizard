@@ -1,6 +1,7 @@
 "use client";
 
 import { useAgent } from "@/context/AgentContext";
+import { useLocalExtension } from "@/hooks/useEnvironment";
 import { useFloating } from "./FloatingWizard";
 import { ChevronRight } from "./icons";
 
@@ -17,6 +18,7 @@ function Row({ k, v, tone }: { k: string; v: React.ReactNode; tone?: "ok" | "bad
 export default function Diagnostics() {
   const a = useAgent();
   const floating = useFloating();
+  const pen = useLocalExtension();
   const vision = a.config?.vision;
   return (
     <details className="group collapsible" data-testid="diagnostics">
@@ -34,6 +36,11 @@ export default function Diagnostics() {
           <Row k="Speech to text" v={a.config?.stt ? `${a.config.stt.provider} ${a.config.stt.model ?? ""}` : "—"} />
           <Row k="Vision" v={vision ? `${vision.provider} ${vision.model}${vision.available ? "" : ` · ${vision.reason}`}` : "—"} tone={vision ? (vision.available ? "ok" : "bad") : undefined} />
           <Row k="Gemini consent" v={a.cloudConsent ? "given" : "not given"} />
+          <Row
+            k="Wizard pen"
+            v={pen.state === "present" ? `v${pen.version} · ${pen.connected ? "connected" : "not connected"}` : pen.state === "checking" ? "checking…" : "not installed"}
+            tone={pen.state === "present" && pen.connected ? "ok" : pen.state === "missing" ? "bad" : undefined}
+          />
           <Row
             k="Floating ball"
             v={!floating.supported ? "not supported in this browser (use Chrome or Edge)" : floating.isOpen ? "open" : "closed"}

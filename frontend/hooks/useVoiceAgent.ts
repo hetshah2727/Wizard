@@ -315,8 +315,10 @@ export function useVoiceAgent() {
 
   // ------------------------------------------------------------------ screenshot handling
   const grabFrame = useCallback(async (): Promise<CapturedFrame> => {
-    // The floating ball lives in its own Picture-in-Picture window, never inside the shared tab,
-    // so tab-capture frames are clean without waiting for anything to hide.
+    // The Wizard pen clears its marks from the shared tab on the same event; give the tab a moment
+    // to repaint so old pencil marks never appear in the new screenshot. (The floating ball is its
+    // own window and is never in tab-capture frames.)
+    await new Promise((r) => setTimeout(r, 450));
     const frame = await screenRef.current.captureFrame();
     setLastShot((prev) => {
       if (prev) URL.revokeObjectURL(prev.url);
@@ -540,7 +542,14 @@ export function useVoiceAgent() {
     if (running) return;
     // Ask for the tab first while we still hold the click's user activation,
     // then the microphone (its permission prompt does not need activation).
-    if (!screen.isSharing) await shareScreen();
+    if (!screen.isSharing) {
+      // the agent asks for the tab itself, out loud and in the chat, as the picker opens
+      // (browser voice: the backend isn't connected yet, and it needs no network)
+      const ask = "Select the tab you want to present.";
+      addChat("agent", ask);
+      voice.say(ask, null);
+      await shareScreen();
+    }
     const micOk = await mic.start();
     if (!micOk) {
       toast("error", "Microphone unavailable — the agent cannot listen. You can still type commands.");
@@ -559,7 +568,7 @@ export function useVoiceAgent() {
     socket.connect();
     setRunning(true);
     addLog("Agent started");
-  }, [running, screen.isSharing, shareScreen, mic, toast, addLog]);
+  }, [running, screen.isSharing, shareScreen, mic, toast, addLog, addChat, voice]);
 
   const stop = useCallback(() => {
     socketRef.current?.close();

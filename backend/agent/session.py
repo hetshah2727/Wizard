@@ -615,7 +615,8 @@ class AgentSession:
             return
         if cmd.intent == Intent.DISMISS:
             await self._back_to_listening()
-            await self._say("Okay. The draft is ready whenever you want to save it." if self.draft_id else "Okay.")
+            await self._say("Okay, I won't save it. It stays as a draft: say save it later, or discard to delete it."
+                            if self.draft_id else "Okay.")
             return
         if cmd.intent == Intent.CANCEL:
             if self.draft_id:

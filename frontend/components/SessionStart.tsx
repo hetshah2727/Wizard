@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { useAgent } from "@/context/AgentContext";
-import { secureUrl, useMicPermission, useSecureContext } from "@/hooks/useEnvironment";
+import { PEN_VERSION, secureUrl, useLocalExtension, useMicPermission, useSecureContext, versionLess } from "@/hooks/useEnvironment";
 import { useFloating } from "./FloatingWizard";
 import GlassOrb from "./GlassOrb";
 import SettingsPopover from "./SettingsPopover";
-import { Alert, Check, Play } from "./icons";
+import { Alert, Check, Download, Play } from "./icons";
+import { Reveal } from "./motion";
+
+const PEN_ZIP = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/wizard-pen.zip`;
 const CONSENT_ASKED_KEY = "vva.consentAsked";
 
 function consentAsked(): boolean {
@@ -57,16 +60,20 @@ function ConsentPrompt({ onChoose, onCancel }: { onChoose: (allow: boolean) => v
 }
 
 /**
- * What the session panel shows before a session: what Wizard does, the three steps and the single
- * Start button. Nothing to install: the agent ball floats over the shared tab in a browser-native
- * Picture-in-Picture window (Chrome / Edge), opened by the same click.
+ * What the session panel shows before a session: what Wizard does, the steps and the single Start
+ * button. The agent ball floats over the shared tab in a browser-native Picture-in-Picture window
+ * (Chrome / Edge); the Wizard pen extension (one-time install) draws the pencil marks on the tab.
  */
 export default function SessionStart() {
   const a = useAgent();
   const secure = useSecureContext();
   const mic = useMicPermission();
   const floating = useFloating();
+  const pen = useLocalExtension();
   const [askConsent, setAskConsent] = useState(false);
+  const [howTo, setHowTo] = useState(false);
+  const penOld = pen.state === "present" && !!pen.version && versionLess(pen.version, PEN_VERSION);
+  const penReady = pen.state === "present" && !penOld;
 
   const start = (allow?: boolean) => {
     if (allow === undefined && !a.cloudConsent && !consentAsked()) {
@@ -106,29 +113,74 @@ export default function SessionStart() {
       </div>
 
       <ol className="stagger mt-6 space-y-2.5">
+        <li className="tile lift px-4 py-3.5" data-testid="step-pen" data-done={penReady}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <StepNumber n={1} done={penReady} />
+            <div className="min-w-0 flex-1 basis-52">
+              <p className="text-sm font-medium text-fg">
+                {penOld ? "Update the Wizard pen" : "Add the Wizard pen"} <span className="font-normal text-faint">· one time</span>
+              </p>
+              <p className="text-[13px] text-faint">
+                {penOld
+                  ? `This browser has v${pen.version}; the pencil on the tab needs v${PEN_VERSION}.`
+                  : "A small Chrome extension that draws Wizard’s pencil marks right on the tab you share."}
+              </p>
+            </div>
+            {pen.state === "checking" ? (
+              <span className="text-[13px] text-faint">Checking…</span>
+            ) : penReady ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
+                <Check size={14} /> Installed{pen.version ? ` · v${pen.version}` : ""}
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-2">
+                <a className="btn-secondary btn-sm" href={PEN_ZIP} download>
+                  <Download size={14} /> {penOld ? "Download update" : "Download"}
+                </a>
+                <button className="btn-link text-[13px]" aria-expanded={howTo} onClick={() => setHowTo((v) => !v)}>
+                  How to install
+                </button>
+              </span>
+            )}
+          </div>
+          {!penReady ? (
+            <Reveal open={howTo}>
+              <ol className="mt-3 ml-11 list-decimal space-y-1 pl-4 text-[13px] text-muted" data-testid="install-steps">
+                <li>Unzip the download into a folder you’ll keep (it contains a <code className="text-fg">wizard-pen</code> folder).</li>
+                <li>
+                  Open <code className="text-fg">chrome://extensions</code> and turn on <b className="font-medium text-fg">Developer mode</b> (top right).
+                </li>
+                <li>
+                  Click <b className="font-medium text-fg">Load unpacked</b> and choose the <code className="text-fg">wizard-pen</code> folder.
+                  {penOld ? " To update, replace the files and click the reload ↻ button." : ""}
+                </li>
+              </ol>
+            </Reveal>
+          ) : null}
+        </li>
         <li className="tile lift flex items-center gap-3 px-4 py-3.5" style={{ "--i": 1 } as React.CSSProperties}>
-          <StepNumber n={1} />
+          <StepNumber n={2} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Choose the tab to test</p>
             <p className="text-[13px] text-faint">Start session opens the tab picker, then asks for the microphone.</p>
           </div>
         </li>
         <li className="tile lift flex items-center gap-3 px-4 py-3.5" style={{ "--i": 2 } as React.CSSProperties} data-testid="step-float">
-          <StepNumber n={2} />
+          <StepNumber n={3} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Wizard floats over your tab</p>
             <p className="text-[13px] text-faint">
               {floating.supported
-                ? "A small always-on-top ball with the conversation. Nothing to install."
+                ? "A small always-on-top ball with the conversation and each marked screenshot."
                 : "Open this page in Chrome or Edge to float Wizard over your tab. Everything else works here."}
             </p>
           </div>
         </li>
         <li className="tile lift flex items-center gap-3 px-4 py-3.5" style={{ "--i": 3 } as React.CSSProperties}>
-          <StepNumber n={3} />
+          <StepNumber n={4} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Say “Hey Wizard” and describe the problem</p>
-            <p className="text-[13px] text-faint">For example: “circle the Save button, it should be bigger.”</p>
+            <p className="text-[13px] text-faint">For example: “circle the Save button, it should be bigger.” The pencil marks it on your tab.</p>
           </div>
         </li>
       </ol>

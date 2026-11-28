@@ -43,5 +43,5 @@ def test_overlay_status_flags_any_old_copy():
     hub._versions = {1: "1.4.0", 2: EXPECTED_EXTENSION_VERSION}  # one browser updated, one not
     s = hub.info()
     assert s["outdated"] is True and s["outdated_versions"] == ["1.4.0"]
-    hub._versions = {2: EXPECTED_EXTENSION_VERSION, 3: "1.10.0"}  # newer copies are fine (numeric compare)
+    hub._versions = {2: EXPECTED_EXTENSION_VERSION, 3: "10.0.0"}  # newer copies are fine (numeric, not text, compare)
     assert hub.info()["outdated"] is False

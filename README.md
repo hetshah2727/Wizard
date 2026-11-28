@@ -70,11 +70,12 @@ save (REST PUT) ─────────────────────�
   - Six annotation types: circle, rectangle, arrow, comment callout, highlight region and numbered marker.
   - Each annotation gets a numbered label and a comment callout, with collision-aware label placement.
   - Line widths and font sizes scale with the screenshot resolution.
-  - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` mirrors `backend/annotation/pencil.py` exactly.
+  - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` and `extension/pencil.js` mirror `backend/annotation/pencil.py` exactly, so the pencil on the tab draws the same stroke that is baked into the report.
   - The original image is never modified.
 - **Capture experience** (synchronised with the real pipeline: frame grabbed → AI inspecting → AI boxes arrive → report ready).
   - **In the agent app:** a floating, non-blocking capture card (Framer Motion) freezes the captured frame with a shutter flash, glowing brackets and a scan beam. A grid and scanner run while the AI inspects. A coloured-pencil stylus then traces each AI-detected element at its real coordinates, a comment callout with your instruction springs in beside it, and the final baked screenshot is revealed and delivered to the chat.
-  - **Over the shared tab (no extension):** the agent ball floats above the tab you are testing in a browser-native Picture-in-Picture window (Chrome / Edge 116+). It shows the live state (listening, recording, working), your mic level, the conversation and each annotated screenshot, and you can tap it to talk or save/discard the draft. It is a separate window, so it never appears in the tab-capture screenshots. The capture animation and stylus marking play in the app's capture card. A web page can't draw inside another site's tab, so nothing is ever drawn into the site itself.
+  - **On the shared tab (Wizard pen extension):** when a report is ready, a coloured-pencil stylus appears on the tab you are sharing and draws each mark (circle, oval, box) right on the live page, at the element Wizard found, with your comment beside it. It is fully automatic: you only speak. The marks are pinned to the page (they stay put when you scroll) and clear when you save or discard, when a new screenshot is taken, or with Esc. They are drawn on a transparent, click-through layer; the site itself is never modified. See [Wizard pen](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install).
+  - **The agent ball (no install):** the ball floats above the tab you are testing in a browser-native Picture-in-Picture window (Chrome / Edge 116+). It shows the live state, your mic level and the conversation, plays the pencil marking on the captured screenshot (for everyone, no extension needed), then shows the marked screenshot; tap it to talk or save/discard the draft. It is a separate window, so it never appears in screenshots.
   - Loading, inspecting, marking, success and error states; `prefers-reduced-motion` skips the motion.
 - **Screenshot in the conversation.**
   - After each capture, the annotated screenshot appears in the chat (in the app and in the on-page panel) next to what you said and each annotation's comment.
@@ -169,9 +170,9 @@ On first start, the backend downloads the Whisper model (about 150 MB for `base`
 
 macOS/Linux: the same steps, using `python3.12 -m venv .venv`, `source .venv/bin/activate` and `uvicorn main:app --port 8000`.
 
-### Database: remote PostgreSQL over SSH (current setup)
+### Database: remote PostgreSQL over SSH (optional)
 
-The app stores reports in PostgreSQL 16 on the team server and reaches it through an SSH tunnel that the backend opens by itself on startup. All settings are in `.env`:
+By default reports are stored in a local SQLite file (leave `DATABASE_URL` blank). Optionally, the app can store them in PostgreSQL on a server, reached through an SSH tunnel that the backend opens by itself on startup. All settings are in `.env`:
 
 - `DATABASE_URL=postgresql+psycopg://whisper:…@127.0.0.1:15432/voice_visual`
 - `SSH_TUNNEL_HOST`, `SSH_TUNNEL_USER` and `SSH_TUNNEL_PASSWORD`. Leave the password blank to use SSH keys instead.
@@ -187,13 +188,58 @@ To use a local database instead, delete the `SSH_TUNNEL_HOST` value and point `D
 - **Main tab:** host `localhost`, port `5432`, database `voice_visual`, user `whisper`, with the password from `DATABASE_URL`.
 - **SSH tab:** enable *Use SSH Tunnel*, host = your `SSH_TUNNEL_HOST`, port `22`, user = your `SSH_TUNNEL_USER`, authentication *Password* (or key).
 
-### 5. The agent ball over your tab (nothing to install)
+### 5. Wizard pen: the pencil on your shared tab (one-time install)
 
-There is no extension. When you click **Start session**, Wizard opens the tab picker and then floats its ball in a small always-on-top Picture-in-Picture window, so it stays visible over the tab you are testing. If the browser doesn't let both open from one click, use **Float over my tab** in the session panel.
+The pencil always plays inside the agent ball, so marking works for everyone with nothing installed. To also see it draw **on the tab you share**, add the **Wizard pen**, a small Chrome extension in [`extension/`](extension/): a web page is not allowed to draw on another website's tab, so this part needs it. Both play at the same time. You install it once. After that it is fully automatic: you say the bug, and the pencil appears on the shared tab and draws the mark.
+
+**Install (Chrome or Edge, about 30 seconds)**
+
+1. Get the extension folder, either way:
+   - **From the app:** start the frontend, open <http://localhost:3000/dashboard>, and in *Start a session* → **Add the Wizard pen** click **Download**. Unzip `wizard-pen.zip` into a folder you will keep (it contains a `wizard-pen` folder).
+   - **From this repo:** use the [`extension/`](extension/) folder directly.
+2. Open `chrome://extensions` (Edge: `edge://extensions`).
+3. Turn on **Developer mode** (toggle in the top-right corner).
+4. Click **Load unpacked** and select the `wizard-pen` folder (or `voice-visual-agent/extension`).
+5. Optional: click the puzzle-piece icon in the toolbar and **pin** *Wizard pen* so its icon is always visible.
+
+Don't delete or move that folder afterwards: Chrome loads the extension from it.
+
+**Check that it works**
+
+- Click the Wizard pen icon: *Wizard* should say **Connected** (the backend must be running).
+- In the app, step 1 *Add the Wizard pen* shows **✓ Installed · v2.0.0**.
+- Settings → *System status* → *Wizard pen* shows the version and *connected*.
+
+**Backend address.** The pen connects to `http://localhost:8000` by default. If your backend runs somewhere else, open the pen's popup → **Wizard address**, enter it and click **Save**.
+
+**What it does, and what it doesn't**
+
+- When Wizard finishes a bug report, the pen draws each mark (circle, oval, box) with an animated coloured pencil on the live page and shows your comment beside it. A small chip at the top says *"Wizard marked 1 element · shown in the ball"*; its ✕ (or Esc) clears the marks.
+- Marks are pinned to the page, so they stay on their element when you scroll. They clear when the report is saved or discarded, and right before the next screenshot, so old marks never end up in a new report.
+- It only draws on the tab that is visible while you share; other tabs stay untouched.
+- It is read-only: it only receives Wizard's status from your local backend (`/ws/status`). It never captures audio, never reads or changes the page's content, and sends nothing anywhere.
+- Permissions it asks for: *read and change data on all websites* (needed to place the drawing layer on whichever tab you share), *tabs* and *scripting* (to add the pen to tabs that were already open), *storage* (the backend address), *alarms* (to reconnect when the backend restarts).
+
+**Update / remove**
+
+- **Update:** replace the folder's files with the new ones (download again from the app, or `git pull`) and click the reload ↻ button on the Wizard pen card in `chrome://extensions`. The app tells you when the pen is out of date.
+- **Remove:** click **Remove** on the Wizard pen card in `chrome://extensions`.
+
+**If the pencil doesn't appear**
+
+- The popup says *Not reachable*: start the backend (`.\start-backend.ps1`) or fix the address under **Wizard address**.
+- The tab was open before you installed the pen: click the pen icon → **Add pen to this tab**, or reload the page.
+- Some pages can't run extensions at all (`chrome://` pages, the Chrome Web Store). Marks still appear in the ball and the report.
+- The pen draws only when the screenshot matches the tab's visible area. If you shared a whole window or screen instead of a **tab**, the marks are shown in the ball only.
+
+### 6. The agent ball over your tab (no install)
+
+When you click **Start session**, Wizard asks you (out loud) to pick the tab to present, opens the tab picker, and floats its ball in a small always-on-top Picture-in-Picture window over that tab. If the browser doesn't let both open from one click, use **Float over my tab** in the session panel.
 
 - Needs Chrome or Edge 116+ on desktop (Document Picture-in-Picture). Other browsers still work, without the floating ball.
-- The ball shows green rings while listening for "Hey Wizard", reacts to your voice while recording, spins while it works, and shows the conversation and annotated screenshots. Tap it to talk; **Save report** / ✕ act on the draft.
-- It is its own window, so it is never in your screenshots. If you present through a meeting app, share your **entire screen** for viewers to see the ball; a shared tab or window shows only that tab.
+- The ball shows green rings while listening for "Hey Wizard", reacts to your voice while recording, spins while it works, plays the pencil marking on the captured screenshot (with or without the Wizard pen), and shows the conversation and each marked screenshot. Tap it to talk; **Save report** / ✕ act on the draft.
+- After marking, Wizard asks *"Should I save the report, or is there anything else?"* and listens without the wake word: say *"yes"* to save, *"no"* or *"don't save it"* to keep it as a draft, *"discard it"* to delete it, or describe another change.
+- It is its own window, so it is never in your screenshots. If you present through a meeting app, share your **entire screen** for viewers to see the ball.
 
 ### Talking with the agent (Groq)
 
@@ -213,7 +259,8 @@ With a Groq key in `.env` (`groq_api=` or `GROQ_API_KEY=`), a conversation works
 
 ## Using it
 
-1. Click **Start agent**.
+0. One time: install the [Wizard pen](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install) so the pencil can mark bugs on the shared tab.
+1. Click **Start session**. Wizard asks you to select the tab you want to present.
 2. Pick the **browser tab** to share, then allow the microphone.
    - The tab picker opens first, because browsers only allow screen sharing directly from a click.
    - If you cancel it, use **Share tab** later.
@@ -293,10 +340,16 @@ backend/
   tests/                  pytest suite
 frontend/
   app/                    dashboard, reports, reports/[id]
-  components/             VoiceAgent, ScreenCapture, ScreenshotPreview, AnnotationCanvas, AnnotationEditor, DraftPanel, AgentStatus, ReportCard …
+  components/             VoiceAgent, FloatingWizard (the agent ball), CaptureStage, ScreenCapture, ScreenshotPreview, AnnotationCanvas, AnnotationEditor, DraftPanel, AgentStatus, ReportCard …
   hooks/                  useMicrophone, useScreenCapture, useWakeWord, useVoiceAgent
   services/               api.ts, websocket.ts
   public/worklets/        pcm-recorder.worklet.js (resampling to 16 kHz PCM16)
+  scripts/                pack-extension.mjs (zips extension/ into public/wizard-pen.zip before dev/build)
+extension/                Wizard pen (Chrome MV3): draws the pencil marks on the shared tab
+  background.js           relays Wizard's status feed (/ws/status) to the pen in each tab
+  content.js              the pencil: animated stylus, marks and comments on a click-through layer
+  pencil.js               hand-drawn stroke geometry (mirror of backend/annotation/pencil.py)
+  popup.html / popup.js   status, "Add pen to this tab", backend address
 storage/                  SQLite DB, screenshots, downloaded models (git-ignored)
 ```
 

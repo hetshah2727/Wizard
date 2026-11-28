@@ -64,3 +64,12 @@ def test_explicit_comment_text():
 ])
 def test_conversational_replies(text, intent):
     assert parse_command(text, WAKE).intent == intent
+
+
+def test_answers_to_should_i_save():
+    # the agent asks "Should I save the report?": yes saves, a negated save never does
+    for yes in ("yes", "yeah save it", "sure", "save the report"):
+        assert parse_command(yes, WAKE).intent == Intent.SAVE_REPORT, yes
+    for no in ("no", "don't save it", "do not save this report", "no need to save it", "no don't save it"):
+        assert parse_command(no, WAKE).intent == Intent.DISMISS, no
+    assert parse_command("don't save it, discard it", WAKE).intent == Intent.CANCEL

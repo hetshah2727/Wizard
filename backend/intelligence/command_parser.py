@@ -73,6 +73,10 @@ SAVE_RE = re.compile(
     r"|^(?:yes|yeah|yep|sure)[ ,.!]*(?:please)?[ .!]*$"
     r"|\b(?:save|submit|finali[sz]e)\s+(?:this|the|that|my)?\s*(?:bug\s*)?(?:report|bug|it|draft|screenshot|annotation)s?\b"
 )
+# "don't save it" answers "should I save the report?" with NO: it must never match SAVE_RE's "save it"
+NEGATED_SAVE_RE = re.compile(
+    r"\b(?:don'?t|dont|do not|no need to|not|never|shouldn'?t|won'?t)\s+(?:\w+\s+)?(?:save|submit|finali[sz]e)\b"
+)
 DISMISS_RE = re.compile(
     r"^(?:no|nope|nah|nothing|not now|no thanks?|no thank you|that'?s (?:it|all)|i'?m done|all good|"
     r"never ?mind|leave it|keep it)\b"
@@ -307,6 +311,8 @@ def parse_command(text: str, wake_phrases: list[str] | None = None) -> ParsedCom
         return ParsedCommand(intent=Intent.DISMISS, raw_text=raw)
     if CANCEL_RE.search(t) and len(t.split()) <= 6:
         return ParsedCommand(intent=Intent.CANCEL, raw_text=raw)
+    if NEGATED_SAVE_RE.search(t) and len(t.split()) <= 8:
+        return ParsedCommand(intent=Intent.DISMISS, raw_text=raw)  # keep the draft, don't save it
 
     wants_capture = bool(CAPTURE_RE.search(t))
     if REDO_RE.search(t) and not wants_capture:

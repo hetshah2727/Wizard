@@ -3,8 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgent } from "@/context/AgentContext";
+import { usePenOnTab } from "@/hooks/useEnvironment";
 import { assetUrl } from "@/services/api";
 import { Orb, STATE_META } from "./AgentStatus";
+import { StageCard } from "./CaptureStage";
 import { Check, Mic, Stop, X } from "./icons";
 
 /**
@@ -139,41 +141,68 @@ function FloatingPanel() {
   const canRecord = a.listening || a.agentState === "AWAITING_CONFIRMATION" || a.agentState === "WAITING_FOR_WAKE_WORD";
   const level = a.mic.status === "active" ? a.mic.level : undefined;
   const recent = a.chat.slice(-12);
+  // while Wizard captures and marks, the ball shows the pencil run on the frozen tab; once it's
+  // delivered, the chat (with the marked screenshot) comes back and the agent asks to save
+  // The pencil always plays here, so it works for everyone; with the Wizard pen installed it also
+  // draws on the shared tab itself, at the same time.
+  const penOnTab = usePenOnTab();
+  const marking = !!a.run && a.run.phase !== "done";
+  const tip = penOnTab && a.run?.phase === "marking" ? "Marking it here and on your tab…" : hint(a);
+  const label = a.agentState === "WAITING_FOR_WAKE_WORD" ? (a.wake.enabled ? "Listening" : "Ready") : meta.label;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [a.chat.length, busy]);
+  }, [a.chat.length, busy, marking]);
 
-  const orb = <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={76} />;
+  const orbAt = (size: number) => <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={size} />;
+  const talk = (size: number) =>
+    recording ? (
+      <button type="button" className="orb-button" onClick={a.recordStop} aria-label="Finish speaking" title="Finish speaking">
+        {orbAt(size)}
+      </button>
+    ) : canRecord ? (
+      <button type="button" className="orb-button" onClick={a.recordStart} aria-label="Talk to Wizard" title="Tap to talk">
+        {orbAt(size)}
+      </button>
+    ) : (
+      orbAt(size)
+    );
 
   return (
     <div className="flex h-screen flex-col gap-2.5 p-2.5" data-testid="floating-wizard">
-      <section className="glass flex flex-col items-center rounded-[26px] px-4 pt-5 pb-4 text-center" aria-live="polite">
-        {recording ? (
-          <button type="button" className="orb-button" onClick={a.recordStop} aria-label="Finish speaking" title="Finish speaking">
-            {orb}
-          </button>
-        ) : canRecord ? (
-          <button type="button" className="orb-button" onClick={a.recordStart} aria-label="Talk to Wizard" title="Tap to talk">
-            {orb}
-          </button>
-        ) : (
-          orb
-        )}
-        <p className="text-eyebrow mt-4">Wizard</p>
-        <p key={meta.label} className="fade-up mt-0.5 text-[16px] font-bold tracking-[-0.02em] text-heading">
-          {a.agentState === "WAITING_FOR_WAKE_WORD" ? (a.wake.enabled ? "Listening" : "Ready") : meta.label}
-        </p>
-        <p key={hint(a)} className="fade-up mt-0.5 text-[12.5px] text-muted">
-          {hint(a)}
-        </p>
-        {busy && meta.step ? (
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-subtle" role="progressbar" aria-label={meta.label} aria-valuemin={0} aria-valuemax={5} aria-valuenow={meta.step}>
-            <div className="progress-fill h-full rounded-full transition-[width] duration-700" style={{ width: `${(meta.step / 5) * 100}%` }} />
+      {marking ? (
+        <section className="glass fade-up flex items-center gap-3 rounded-[22px] px-3 py-2.5" aria-live="polite">
+          {talk(42)}
+          <div className="min-w-0">
+            <p key={label} className="fade-up truncate text-[14px] font-bold tracking-[-0.02em] text-heading">
+              {label}
+            </p>
+            <p className="truncate text-[12px] text-muted">{tip}</p>
           </div>
-        ) : null}
-      </section>
+        </section>
+      ) : (
+        <section className="glass flex flex-col items-center rounded-[26px] px-4 pt-5 pb-4 text-center" aria-live="polite">
+          {talk(76)}
+          <p className="text-eyebrow mt-4">Wizard</p>
+          <p key={label} className="fade-up mt-0.5 text-[16px] font-bold tracking-[-0.02em] text-heading">
+            {label}
+          </p>
+          <p key={tip} className="fade-up mt-0.5 text-[12.5px] text-muted">
+            {tip}
+          </p>
+          {busy && meta.step ? (
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-subtle" role="progressbar" aria-label={meta.label} aria-valuemin={0} aria-valuemax={5} aria-valuenow={meta.step}>
+              <div className="progress-fill h-full rounded-full transition-[width] duration-700" style={{ width: `${(meta.step / 5) * 100}%` }} />
+            </div>
+          ) : null}
+        </section>
+      )}
 
+      {marking && a.run ? (
+        <section className="fade-up min-h-0 flex-1 overflow-y-auto" aria-label="Marking the bug">
+          <StageCard run={a.run} onDismiss={a.dismissRun} compact />
+        </section>
+      ) : (
       <section className="glass min-h-0 flex-1 space-y-2 overflow-y-auto rounded-[22px] p-2.5" aria-label="Conversation">
         {recent.length ? (
           recent.map((t) =>
@@ -223,6 +252,7 @@ function FloatingPanel() {
         ) : null}
         <div ref={endRef} />
       </section>
+      )}
 
       {a.draft ? (
         <div className="fade-up flex gap-2">

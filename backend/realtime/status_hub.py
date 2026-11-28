@@ -1,10 +1,9 @@
-"""Read-only broadcast of agent status for the on-page overlay (browser extension).
+"""Read-only broadcast of agent status for the Wizard pen (browser extension).
 
-The extension shows an agent logo docked on the side of the page being
-captured. It subscribes to /ws/status and receives a small subset of agent
-events (state, wake/speech activity, transcript) — never audio. For a new
-draft it gets the report's image URLs (not the image bytes) plus the annotation
-boxes, so its chat panel can show the annotated screenshot.
+The extension draws Wizard's marks with a pencil on the tab being shared. It
+subscribes to /ws/status and receives a small subset of agent events (state,
+capture timing, transcript) - never audio. For a new draft it gets the report's
+image URLs (not the image bytes) plus the annotation boxes, which it draws.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from config import settings
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-EXPECTED_EXTENSION_VERSION = "1.9.0"
+EXPECTED_EXTENSION_VERSION = "2.0.0"
 
 FORWARDED = {
     "agent.state", "wake.detected", "vad.speech", "recording.started", "recording.ended",
