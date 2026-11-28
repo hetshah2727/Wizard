@@ -44,9 +44,11 @@ float caustic(vec2 p, float t) {
   for (int n = 0; n < 4; n++) {
     float tt = t * (1.0 - 3.5 / float(n + 1));
     i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
-    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / 0.006), p.y / (cos(i.y + tt) / 0.006)));
+    // guarded: sin/cos near zero would divide by zero and leave NaN specks on some GPUs
+    vec2 q = vec2(p.x * 0.006 / max(abs(sin(i.x + tt)), 1e-3), p.y * 0.006 / max(abs(cos(i.y + tt)), 1e-3));
+    c += 1.0 / max(length(q), 1e-3);
   }
-  c /= 4.0;
+  c = clamp(c / 4.0, 0.0, 40.0);
   c = 1.17 - pow(c, 1.4);
   return clamp(pow(abs(c), 8.0), 0.0, 1.0);
 }
@@ -64,11 +66,11 @@ void main() {
     float age = uTime - r.z;
     if (r.w <= 0.0 || age < 0.0 || age > 3.2) continue;
     vec2 d = p - vec2(r.x * aspect, r.y);
-    float dist = length(d);
+    float dist = max(length(d), 1e-4);
     float front = age * 0.32;
     float k = (dist - front) * 22.0;
     float ring = sin(k) * exp(-k * k * 0.08) * (1.0 - age / 3.2) * r.w;
-    disp += normalize(d + 1e-5) * ring * 0.018;
+    disp += (d / dist) * ring * 0.018;
     sheen += max(ring, 0.0);
   }
   // the pointer is a soft lens resting on the surface
@@ -79,7 +81,8 @@ void main() {
 
   float t = uTime * 0.035;
   vec2 q = vec2(fbm(p * 1.1 + t), fbm(p * 1.1 - t + 5.2));
-  vec2 w = p + 0.55 * vec2(fbm(p * 1.3 + q * 1.7 + vec2(1.7, 9.2) + t * 1.4), fbm(p * 1.3 + q * 1.7 + vec2(8.3, 2.8) - t));
+  // gentle warp: strong enough to look liquid, weak enough never to fold into hard creases
+  vec2 w = p + 0.38 * (vec2(fbm(p * 1.1 + q * 1.1 + vec2(1.7, 9.2) + t * 1.4), fbm(p * 1.1 + q * 1.1 + vec2(8.3, 2.8) - t)) - 0.5);
 
   // drifting colour bodies (positions in aspect space)
   float T = uTime * 0.06;
@@ -106,7 +109,7 @@ void main() {
 
   // fine grain hides banding in the soft gradients
   col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.018;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 

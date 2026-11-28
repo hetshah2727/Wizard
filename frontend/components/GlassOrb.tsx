@@ -24,8 +24,8 @@ void main() {
   float a2 = exp(-dot(p - vec2(0.14, -0.12 + 0.05 * cos(t)), p - vec2(0.14, -0.12 + 0.05 * cos(t))) * 16.0);
   float a3 = exp(-dot(p - vec2(0.18 * cos(t * 0.7), 0.18 * sin(t * 0.7)), p - vec2(0.18 * cos(t * 0.7), 0.18 * sin(t * 0.7))) * 22.0);
   vec3 col = peach * a1 + indigo * a2 + mix(coral, lilac, 0.5 + 0.5 * sin(t)) * a3;
-  float alpha = clamp(a1 + a2 + a3, 0.0, 1.0) * mix(0.95, 0.8, uDark);
-  gl_FragColor = vec4(col, alpha);
+  float alpha = clamp(a1 + a2 + a3, 0.0, 1.0) * mix(0.95, 0.8, uDark) * smoothstep(0.5, 0.28, length(p));
+  gl_FragColor = vec4(col * alpha, alpha); // premultiplied, to match the canvas
 }
 `;
 const GLOW_VERT = /* glsl */ `
@@ -61,11 +61,16 @@ export default function GlassOrb({ size = 168, className = "" }: { size?: number
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier === "high" ? 2 : 1.25));
       renderer.setSize(size, size, false);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      const isDark = () => !!darkQuery()?.matches;
+      // white glass on white glass blows out: expose lower in light mode so the droplet keeps its edges
+      renderer.toneMappingExposure = isDark() ? 1.05 : 0.82;
       renderer.setClearColor(0x000000, 0);
       renderer.domElement.setAttribute("aria-hidden", "true");
       renderer.domElement.style.width = "100%";
       renderer.domElement.style.height = "100%";
+      // the canvas edge must never read as a box on the glass: fade it out radially
+      renderer.domElement.style.maskImage = "radial-gradient(circle at 50% 50%, #000 52%, transparent 70%)";
+      renderer.domElement.style.setProperty("-webkit-mask-image", renderer.domElement.style.maskImage);
       el.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
@@ -80,7 +85,14 @@ export default function GlassOrb({ size = 168, className = "" }: { size?: number
       const glowUniforms = { uTime: { value: 0 }, uDark: { value: darkQuery()?.matches ? 1 : 0 } };
       const glow = new THREE.Mesh(
         new THREE.PlaneGeometry(4.4, 4.4),
-        new THREE.ShaderMaterial({ vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG, uniforms: glowUniforms, transparent: true, depthWrite: false }),
+        new THREE.ShaderMaterial({
+          vertexShader: GLOW_VERT,
+          fragmentShader: GLOW_FRAG,
+          uniforms: glowUniforms,
+          transparent: true,
+          premultipliedAlpha: true,
+          depthWrite: false,
+        }),
       );
       glow.position.z = -1.4;
       scene.add(glow);
@@ -90,7 +102,7 @@ export default function GlassOrb({ size = 168, className = "" }: { size?: number
       const geo = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66));
       const base = (geo.attributes.position.array as Float32Array).slice();
       const mat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
+        color: 0xf1edff,
         metalness: 0,
         roughness: 0.04,
         transmission: 1,
@@ -101,9 +113,9 @@ export default function GlassOrb({ size = 168, className = "" }: { size?: number
         iridescenceThicknessRange: [120, 480],
         clearcoat: 1,
         clearcoatRoughness: 0.05,
-        attenuationColor: new THREE.Color(0xb9a8ff),
-        attenuationDistance: 2.4,
-        envMapIntensity: 1.1,
+        attenuationColor: new THREE.Color(0x8c7bff),
+        attenuationDistance: 1.1,
+        envMapIntensity: 0.75,
       });
       const orb = new THREE.Mesh(geo, mat);
       scene.add(orb);
@@ -192,6 +204,7 @@ export default function GlassOrb({ size = 168, className = "" }: { size?: number
       io.observe(el);
       const onDark = () => {
         glowUniforms.uDark.value = dq?.matches ? 1 : 0;
+        renderer.toneMappingExposure = isDark() ? 1.05 : 0.82;
         if (rm?.matches) still();
       };
       const onLost = (e: Event) => {

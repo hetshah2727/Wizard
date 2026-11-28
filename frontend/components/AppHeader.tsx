@@ -94,7 +94,7 @@ export default function AppHeader() {
                 href={n.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative z-10 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-300 ${
-                  active ? "text-ink-fg" : "text-muted hover:text-heading"
+                  active ? `text-ink-fg ${nav.placed ? "" : "bg-ink"}` : "text-muted hover:text-heading"
                 }`}
               >
                 {n.label}

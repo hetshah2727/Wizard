@@ -34,7 +34,9 @@ export function useSlidingThumb<T extends HTMLElement>(selector: string, dep: un
   const style: React.CSSProperties = box
     ? { width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)`, opacity: 1 }
     : { opacity: 0 };
-  return { ref, style };
+  /** false until the thumb is measured (server render, first paint): the active item paints its own pill meanwhile */
+  const placed = !!box;
+  return { ref, style, placed };
 }
 
 export interface SegmentItem<V extends string> {
@@ -59,7 +61,7 @@ export function Segmented<V extends string>({
   className?: string;
   bordered?: boolean;
 }) {
-  const { ref, style } = useSlidingThumb<HTMLDivElement>('[aria-selected="true"]', value);
+  const { ref, style, placed } = useSlidingThumb<HTMLDivElement>('[aria-selected="true"]', value);
   const onKey = (e: React.KeyboardEvent) => {
     const i = items.findIndex((x) => x.id === value);
     let n = -1;
@@ -92,7 +94,7 @@ export function Segmented<V extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(f.id)}
             className={`relative z-10 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors duration-300 ${
-              on ? "text-ink-fg" : "text-muted hover:text-fg"
+              on ? `text-ink-fg ${placed ? "" : "bg-ink"}` : "text-muted hover:text-fg"
             }`}
           >
             {f.icon}
