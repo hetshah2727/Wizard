@@ -99,5 +99,10 @@ _storage: StorageBackend | None = None
 def get_storage() -> StorageBackend:
     global _storage
     if _storage is None:
-        _storage = LocalStorage(settings.storage_dir)
+        if settings.storage_backend == "database":
+            from storage.db_storage import DatabaseStorage
+
+            _storage = DatabaseStorage()
+        else:
+            _storage = LocalStorage(settings.storage_dir)
     return _storage

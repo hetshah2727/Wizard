@@ -50,5 +50,6 @@ def init_db() -> None:
     (`alembic revision --autogenerate`) instead of relying on create_all.
     """
     from reports import models  # noqa: F401  (register models)
+    from storage import db_storage  # noqa: F401  (stored_files table, used when STORAGE_BACKEND=database)
 
     Base.metadata.create_all(bind=engine)

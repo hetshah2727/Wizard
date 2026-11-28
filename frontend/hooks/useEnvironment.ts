@@ -1,36 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BACKEND_URL } from "@/services/api";
-
-export interface OverlayInfo {
-  connected: number;
-  versions: string[];
-  expected_version: string;
-  outdated: boolean;
-  /** versions of connected copies older than expected_version (one per browser that needs updating) */
-  outdated_versions?: string[];
-}
-
-/** Is the Wizard pen (browser extension) connected, and is it the current version? */
-export function useOverlayStatus(pollMs = 4000) {
-  const [info, setInfo] = useState<OverlayInfo | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      fetch(`${BACKEND_URL}/api/overlay`)
-        .then((r) => r.json())
-        .then((d) => alive && setInfo(d))
-        .catch(() => alive && setInfo(null));
-    load();
-    const t = setInterval(load, pollMs);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, [pollMs]);
-  return info;
-}
 
 export interface LocalExtension {
   /** "checking" until we've waited long enough to say it's absent */

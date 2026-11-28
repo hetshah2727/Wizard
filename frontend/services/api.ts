@@ -2,15 +2,45 @@ import type { Annotation, PublicConfig, Report, ReportList, ReportStats } from "
 
 export const BACKEND_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000").replace(/\/$/, "");
 
+// ---------------------------------------------------------------- access token (deployed Wizard)
+// When the app and backend are on different sites (e.g. Vercel + Hugging Face), browsers don't send
+// the login cookie, so the token from login is kept here and attached to every request, WebSocket,
+// image and audio URL. Local use has no password and no token.
+const TOKEN_KEY = "wizard.token";
+
+export function getToken(): string | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null) {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage blocked: the cookie still works when app and backend share an address */
+  }
+}
+
+function withToken(url: string): string {
+  const token = getToken();
+  return token ? `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : url;
+}
+
 export function wsUrl(path = "/ws/agent"): string {
   // BACKEND_URL may be relative (e.g. "/Jarvis" behind a reverse proxy); resolve it against the page origin.
   const base = BACKEND_URL.startsWith("http") ? BACKEND_URL : `${window.location.origin}${BACKEND_URL}`;
-  return base.replace(/^http/, "ws") + path;
+  return withToken(base.replace(/^http/, "ws") + path);
 }
 
-/** Turn a backend-relative URL ("/api/reports/..") into an absolute one. */
+/** Turn a backend-relative URL ("/api/reports/..") into an absolute one (with the access token, if any). */
 export function assetUrl(path: string): string {
-  return path.startsWith("http") ? path : `${BACKEND_URL}${path}`;
+  if (path.startsWith("blob:") || path.startsWith("data:")) return path;
+  if (path.startsWith("http")) return path.startsWith(BACKEND_URL) ? withToken(path) : path;
+  return withToken(`${BACKEND_URL}${path}`);
 }
 
 export function downloadUrl(path: string): string {
@@ -42,7 +72,10 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
   let res: Response;
   try {
     // credentials: the login cookie also travels when the app and backend are on different ports/origins
-    res = await fetch(`${BACKEND_URL}${path}`, { credentials: "include", ...init, signal: controller.signal });
+    const token = getToken();
+    const headers = new Headers(init?.headers);
+    if (token) headers.set("X-Wizard-Token", token);
+    res = await fetch(`${BACKEND_URL}${path}`, { credentials: "include", ...init, headers, signal: controller.signal });
   } catch (err) {
     const msg = (err as Error).name === "AbortError" ? "Request timed out" : "Backend unreachable";
     throw new ApiError(`${msg} (${BACKEND_URL})`, 0);
@@ -57,7 +90,10 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
     } catch {
       /* not json */
     }
-    if (res.status === 401 && detail === "Login required") goToLogin();
+    if (res.status === 401 && detail === "Login required") {
+      setToken(null); // expired or changed password
+      goToLogin();
+    }
     throw new ApiError(detail || `HTTP ${res.status}`, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -68,13 +104,19 @@ export type AnnotationPayload = Omit<Annotation, "id">;
 
 export const api = {
   authStatus: () => request<{ required: boolean; authenticated: boolean }>("/api/auth/status"),
-  login: (password: string) =>
-    request<{ ok: boolean }>("/api/auth/login", {
+  login: async (password: string) => {
+    const r = await request<{ ok: boolean; token?: string }>("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
-    }),
-  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
+    });
+    setToken(r.token ?? null);
+    return r;
+  },
+  logout: async () => {
+    setToken(null);
+    return request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+  },
   health: () => request<Record<string, unknown>>("/api/health"),
   config: () => request<PublicConfig>("/api/config"),
   stats: () => request<ReportStats>("/api/reports/stats"),

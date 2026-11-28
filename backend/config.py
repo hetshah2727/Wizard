@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     storage_dir: Path = PROJECT_ROOT / "storage"
     models_dir: Path = PROJECT_ROOT / "storage" / "models"
     database_url: str = ""  # empty => sqlite file inside storage_dir
+    # where screenshots go: "local" = files in storage_dir; "database" = rows in the database
+    # (for hosts that wipe their disk on restart, e.g. a free Hugging Face Space + Neon Postgres)
+    storage_backend: Literal["local", "database"] = "local"
     draft_ttl_hours: int = 24
 
     # optional SSH tunnel for a remote PostgreSQL (see ssh_tunnel.py)
@@ -166,7 +169,12 @@ class Settings(BaseSettings):
     @property
     def resolved_database_url(self) -> str:
         if self.database_url:
-            return self.database_url
+            url = self.database_url.strip()
+            # Neon/Supabase/Heroku give "postgres(ql)://": use the psycopg 3 driver this app ships with
+            for plain in ("postgresql://", "postgres://"):
+                if url.startswith(plain):
+                    return "postgresql+psycopg://" + url[len(plain):]
+            return url
         return f"sqlite:///{(self.storage_dir / 'voice_visual.db').as_posix()}"
 
     @property

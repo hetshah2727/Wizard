@@ -4,7 +4,10 @@ When ACCESS_PASSWORD is empty (local use), everything stays open as before. When
 /api and /ws request needs either:
 
 * the ``wizard_access`` cookie, set by POST /api/auth/login (the app's login page), sent
-  automatically by the browser for the page, its images, WebSockets and the floating ball; or
+  automatically by the browser when the app and backend share one address; or
+* the access token that login also returns, as an ``X-Wizard-Token`` header or ``?token=``: the app
+  uses it when it runs on another site than the backend (e.g. Vercel + Hugging Face), where browsers
+  don't send cookies; or
 * the password itself as ``?key=`` or an ``X-Wizard-Key`` header (the Wizard pen extension uses
   ``/ws/status?key=…``, since an extension can't log in through a page).
 
@@ -50,9 +53,10 @@ def is_authorized(conn: HTTPConnection) -> bool:
     password = _password()
     if not password:
         return True
-    cookie = conn.cookies.get(COOKIE)
-    if cookie and hmac.compare_digest(cookie, _token(password)):
-        return True
+    expected = _token(password)
+    for token in (conn.cookies.get(COOKIE), conn.headers.get("x-wizard-token"), conn.query_params.get("token")):
+        if token and hmac.compare_digest(token, expected):
+            return True
     key = conn.headers.get("x-wizard-key") or conn.query_params.get("key")
     return bool(key) and _same(key, password)
 
@@ -99,7 +103,8 @@ async def login(body: LoginIn, request: Request):
     if not _same(body.password, password):
         await asyncio.sleep(1.0)  # slows down password guessing
         return JSONResponse({"detail": "Wrong password"}, status_code=401)
-    resp = JSONResponse({"ok": True})
+    # the token, for an app on another site (no cookies there); the cookie, for one shared address
+    resp = JSONResponse({"ok": True, "token": _token(password)})
     resp.set_cookie(
         COOKIE, _token(password), max_age=COOKIE_DAYS * 86400, path="/",
         httponly=True, samesite="lax", secure=request.url.scheme == "https",

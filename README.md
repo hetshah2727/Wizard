@@ -296,7 +296,70 @@ The transcript engine already recognises "Hey Wizard" with no training. To also 
 2. Download the `.onnx` file and set `WAKE_WORD_MODELS=C:/models/hey_wizard.onnx` and `WAKE_WORD_ENGINES=openwakeword,transcript`.
 3. To use only the neural engine, set `WAKE_WORD_ENGINES=openwakeword`.
 
-## Deploy for free (Oracle Cloud Always Free)
+## Deploy for free (Hugging Face + Vercel + Neon)
+
+Three free services, no credit card, about 30 minutes, all in the browser:
+
+| Part | Runs on | Free plan gives |
+|---|---|---|
+| Backend (speech, AI, API) | **Hugging Face Space** (Docker) | 2 CPUs, 16 GB RAM, HTTPS |
+| Website | **Vercel** | Next.js hosting, HTTPS, redeploys on every `git push` |
+| Reports **and screenshots** | **Neon** Postgres | 0.5 GB (roughly 150–250 reports with screenshots) |
+
+Good to know: the free Space **sleeps after about 2 days without use**. The first visit after that takes a minute or two while it wakes up (the app shows *Can't reach Wizard*; press **Retry**). Nothing is lost: everything is kept in Neon. Free-plan limits change from time to time.
+
+### 1. Database: Neon (5 minutes)
+
+1. Sign up at <https://neon.tech> (you can use your GitHub account).
+2. **Create project**: any name (e.g. `wizard`), Postgres 16 or newer, the **region closest to you**.
+3. On the project dashboard click **Connect** and copy the **connection string**. It looks like `postgresql://neondb_owner:…@ep-….neon.tech/neondb?sslmode=require`. Keep it for step 2.
+
+### 2. Backend: Hugging Face Space (10 minutes + about 10 minutes of building)
+
+1. Sign up at <https://huggingface.co/join>.
+2. Go to <https://huggingface.co/new-space>:
+   - **Space name:** `wizard-backend`
+   - **SDK:** **Docker** → template **Blank**
+   - **Hardware:** *CPU basic · free*
+   - **Visibility:** **Public** (the app needs to reach it; your data stays protected by the password below)
+   - Click **Create Space**.
+3. Add the two files from this repo's [`deploy/huggingface/`](deploy/huggingface/) folder: on the Space page open **Files** → **Add file → Upload files**, upload [`Dockerfile`](deploy/huggingface/Dockerfile) and [`README.md`](deploy/huggingface/README.md) (replace the existing README), then **Commit**.
+4. Open **Settings → Variables and secrets** and add:
+
+   | Type | Name | Value |
+   |---|---|---|
+   | Secret | `DATABASE_URL` | the Neon connection string from step 1 |
+   | Secret | `ACCESS_PASSWORD` | a password you choose: everyone who uses your Wizard needs it |
+   | Secret | `GEMINI_API_KEY` | your key from <https://aistudio.google.com/apikey> (finds the element you describe) |
+   | Secret | `GROQ_API_KEY` | your key from <https://console.groq.com/keys> (fast speech-to-text and voice) |
+   | Variable | `GEMINI_MODEL` | `gemini-2.5-flash` |
+   | Variable | `CORS_ORIGINS` | leave for now, you'll set it in step 4 |
+
+5. The Space builds (status *Building*, about 10 minutes the first time) and then shows *Running*. Your backend address is `https://<your-hf-username>-wizard-backend.hf.space` (also under **⋯ → Embed this Space → Direct URL**). Check it: `https://<that address>/api/health` should show `"status":"ok"`.
+
+### 3. Website: Vercel (5 minutes)
+
+1. Sign up at <https://vercel.com/signup> **with your GitHub account**.
+2. **Add New… → Project** → import the **Wizard** repository.
+3. **Root Directory:** click **Edit** and choose **`frontend`**. The framework is detected as **Next.js**.
+4. **Environment Variables:** add `NEXT_PUBLIC_BACKEND_URL` = your backend address from step 2 (e.g. `https://het-wizard-backend.hf.space`, no slash at the end).
+5. Click **Deploy**. When it finishes you get your site's address, e.g. `https://wizard-xyz.vercel.app`.
+
+If the build complains that it can't find `../extension`, open the project's **Settings → Build and Deployment → Root Directory** and turn on **Include files outside the root directory in the Build Step**, then redeploy.
+
+### 4. Connect them
+
+1. Back in the Space: **Settings → Variables and secrets** → set `CORS_ORIGINS` = your Vercel address (e.g. `https://wizard-xyz.vercel.app`, no slash at the end). The Space restarts by itself.
+2. Open your Vercel address, enter your `ACCESS_PASSWORD`, and press **Start session**.
+3. **Wizard pen** (optional, for the pencil on the shared tab): download it from the start screen, install it as in [step 5](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install), and in its popup set **Wizard address** = your **backend** address (the `hf.space` one) and **Access key** = your password.
+
+### Updating
+
+- **Website:** every `git push` to GitHub redeploys Vercel automatically.
+- **Backend:** in the Space, **Settings → Factory rebuild** (it downloads the latest code from GitHub).
+- **Change the password:** edit the `ACCESS_PASSWORD` secret; everyone signs in again, and the Wizard pen needs the new key.
+
+## Alternative: your own server (Oracle Cloud Always Free)
 
 Wizard runs speech recognition on its own server, so it needs more than most free plans give (about 2 GB of RAM, WebSockets, HTTPS). Oracle Cloud's **Always Free** tier fits: an ARM server with up to 4 CPUs and 24 GB of RAM that stays on and keeps its disk. Everything below is free; Oracle asks for a card only to verify you (Always Free resources are not charged). Free-tier limits change from time to time, so check Oracle's page when you sign up.
 
@@ -403,6 +466,7 @@ extension/                Wizard pen (Chrome MV3): draws the pencil marks on the
   content.js              the pencil: animated stylus, marks and comments on a click-through layer
   pencil.js               hand-drawn stroke geometry (mirror of backend/annotation/pencil.py)
   popup.html / popup.js   status, "Add pen to this tab", backend address
+deploy/huggingface/       Dockerfile + Space README for the backend on a free Hugging Face Space
 deploy/oracle/            setup.sh (one-command server install) · update.sh · nginx + systemd templates
 storage/                  SQLite DB, screenshots, downloaded models (git-ignored)
 ```
@@ -450,6 +514,6 @@ The backend suite covers:
   - Sharing must be started by a click, and the browser shows its own "sharing" indicator.
   - Cursor position inside the shared tab isn't available to the page. With `cursor: "always"`, the pointer is visible in the frame, and Gemini is told to use it for "this"/"here".
   - Firefox has no `ImageCapture`, so frames are taken from a `<video>` element instead (same resolution).
-- **One shared password, no user accounts.** Locally there is no login. When deployed, `ACCESS_PASSWORD` protects the app, its API and WebSockets, and the Wizard pen's feed; everyone who has it sees the same reports. Always deploy with HTTPS (browsers require it for the microphone and screen capture anywhere except `localhost`); the [deploy script](#deploy-for-free-oracle-cloud-always-free) sets this up.
+- **One shared password, no user accounts.** Locally there is no login. When deployed, `ACCESS_PASSWORD` protects the app, its API and WebSockets, and the Wizard pen's feed; everyone who has it sees the same reports. Always deploy with HTTPS (browsers require it for the microphone and screen capture anywhere except `localhost`); the [deploy guide](#deploy-for-free-hugging-face--vercel--neon) sets this up.
 - **Database migrations.** Tables are created at startup with `create_all`. Add Alembic before changing the schema in production.
 - **OCR fallback.** It is optional, it can only find elements that have visible text labels, and its PaddleOCR install is large.
