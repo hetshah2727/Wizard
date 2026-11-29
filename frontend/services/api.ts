@@ -71,11 +71,14 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
   const timer = setTimeout(() => controller.abort(), init?.timeoutMs ?? 30_000);
   let res: Response;
   try {
-    // credentials: the login cookie also travels when the app and backend are on different ports/origins
+    // No credentials: "include": on another site (e.g. Vercel + Hugging Face) the token header does the
+    // job, and HF's proxy answers CORS preflights without Access-Control-Allow-Credentials, so browsers
+    // would block every credentialed request. The default ("same-origin") still sends the login cookie
+    // when the app and backend share one address.
     const token = getToken();
     const headers = new Headers(init?.headers);
     if (token) headers.set("X-Wizard-Token", token);
-    res = await fetch(`${BACKEND_URL}${path}`, { credentials: "include", ...init, headers, signal: controller.signal });
+    res = await fetch(`${BACKEND_URL}${path}`, { ...init, headers, signal: controller.signal });
   } catch (err) {
     const msg = (err as Error).name === "AbortError" ? "Request timed out" : "Backend unreachable";
     throw new ApiError(`${msg} (${BACKEND_URL})`, 0);
