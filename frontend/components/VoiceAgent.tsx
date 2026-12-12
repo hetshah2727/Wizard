@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
 import { secureUrl, useSecureContext } from "@/hooks/useEnvironment";
 import { Orb, STATE_META, StepProgress } from "./AgentStatus";
+import { StageCard } from "./CaptureStage";
 import ScreenshotMessage from "./ScreenshotMessage";
 import SessionStart from "./SessionStart";
 import { FloatButton } from "./FloatingWizard";
@@ -19,19 +20,20 @@ const EXAMPLES = [
 ];
 
 function ConversationLog({ thinking }: { thinking: boolean }) {
-  const { chat, running } = useAgent();
+  const { chat, running, run, dismissRun } = useAgent();
+  const markingInChat = run?.phase === "marking" && !run.markOnTab;
   const endRef = useRef<HTMLDivElement>(null);
   const [ex, setEx] = useState(0);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [chat.length, thinking]);
+  }, [chat.length, thinking, markingInChat]);
   useEffect(() => {
     if (chat.length) return;
     const t = setInterval(() => setEx((i) => (i + 1) % EXAMPLES.length), 4000);
     return () => clearInterval(t);
   }, [chat.length]);
 
-  if (!chat.length)
+  if (!chat.length && !markingInChat)
     return (
       <div className="px-5 py-10 text-center" data-testid="chat-empty">
         <p className="text-sm text-muted">{running ? "Say “Hey Wizard”, then try:" : "Once you start, try saying:"}</p>
@@ -59,7 +61,9 @@ function ConversationLog({ thinking }: { thinking: boolean }) {
           </div>
         ),
       )}
-      {thinking ? (
+      {markingInChat ? (
+        <StageCard run={run} onDismiss={dismissRun} compact />
+      ) : thinking ? (
         <div className="slide-in-left flex justify-start" data-testid="typing">
           <div className="typing bubble-agent rounded-[20px] rounded-bl-md px-4 py-3 text-faint" aria-label="Wizard is working">
             <i />

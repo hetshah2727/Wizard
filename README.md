@@ -73,9 +73,9 @@ save (REST PUT) ─────────────────────�
   - Circles, boxes and highlights are drawn as **coloured pencil**: a hand-drawn loop (or a sketchy freehand outline) with pressure taper and paper grain, baked into the annotated PNG. The geometry is seeded from the box, so re-rendering gives the same stroke, and `frontend/lib/pencil.ts` and `extension/pencil.js` mirror `backend/annotation/pencil.py` exactly, so the pencil on the tab draws the same stroke that is baked into the report.
   - The original image is never modified.
 - **Capture experience** (synchronised with the real pipeline: frame grabbed → AI inspecting → AI boxes arrive → report ready).
-  - **In the agent app:** a floating, non-blocking capture card (Framer Motion) freezes the captured frame with a shutter flash, glowing brackets and a scan beam. A grid and scanner run while the AI inspects. A coloured-pencil stylus then traces each AI-detected element at its real coordinates, a comment callout with your instruction springs in beside it, and the final baked screenshot is revealed and delivered to the chat.
+  - **In the agent app:** a floating capture card freezes the frame while Wizard inspects it. When live drawing is unavailable, the stylus traces each detected element in the conversation before the finished screenshot appears.
   - **On the shared tab (Wizard pen extension):** when a report is ready, a coloured-pencil stylus appears on the tab you are sharing and draws each mark (circle, oval, box) right on the live page, at the element Wizard found, with your comment beside it. It is fully automatic: you only speak. The marks are pinned to the page (they stay put when you scroll) and clear when you save or discard, when a new screenshot is taken, or with Esc. They are drawn on a transparent, click-through layer; the site itself is never modified. See [Wizard pen](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install).
-  - **The agent ball (no install):** the ball floats above the tab you are testing in a browser-native Picture-in-Picture window (Chrome / Edge 116+). It shows the live state, your mic level and the conversation, plays the pencil marking on the captured screenshot (for everyone, no extension needed), then shows the marked screenshot; tap it to talk or save/discard the draft. It is a separate window, so it never appears in screenshots.
+  - **The agent ball:** the ball floats above the tab you are testing in a browser-native Picture-in-Picture window (Chrome / Edge 116+). It shows the live state, your mic level, and the conversation. If Wizard cannot draw on the shared tab, the pencil draws on the captured image in chat. Both paths put the finished screenshot in the conversation. Tap the ball to talk or save/discard the draft.
   - Loading, inspecting, marking, success and error states; `prefers-reduced-motion` skips the motion.
 - **Screenshot in the conversation.**
   - After each capture, the annotated screenshot appears in the chat (in the app and in the on-page panel) next to what you said and each annotation's comment.
@@ -190,7 +190,7 @@ To use a local database instead, delete the `SSH_TUNNEL_HOST` value and point `D
 
 ### 5. Wizard pen: the pencil on your shared tab (one-time install)
 
-The pencil always plays inside the agent ball, so marking works for everyone with nothing installed. To also see it draw **on the tab you share**, add the **Wizard pen**, a small Chrome extension in [`extension/`](extension/): a web page is not allowed to draw on another website's tab, so this part needs it. Both play at the same time. You install it once. After that it is fully automatic: you say the bug, and the pencil appears on the shared tab and draws the mark.
+Install the **Wizard pen** extension to draw on the browser tab you share. Wizard identifies the shared tab from the capture, draws the marks on its live page, and then posts the finished screenshot to chat. If the extension is missing or the browser blocks access to the shared page, the pencil draws on the screenshot in chat and posts the finished image there.
 
 **Install (Chrome or Edge, about 30 seconds)**
 
@@ -206,18 +206,18 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 
 **Check that it works**
 
-- Click the Wizard pen icon: *Wizard* should say **Connected** (the backend must be running).
+- Start a session and share a browser tab. Ask Wizard to mark an element on it.
 - In the app, step 1 *Wizard pen* shows **✓ Installed** and the version.
-- Settings → *System status* → *Wizard pen* shows the version and *connected*.
+- Settings → *System status* → *Wizard pen* shows the version and its optional backend status connection.
 
-**Wizard address.** The download uses the app's configured backend. On Vercel, **Open Wizard** opens the hosted dashboard. The extension folder in the repo defaults to `http://localhost:8000`. If your Wizard requires a password, open the pen's popup → **Wizard address**, enter your Wizard sign-in password as the **Access key**, and click **Save**. You can also change the backend address there.
+**Wizard address.** The download uses the app's configured backend. On Vercel, **Open Wizard** opens the hosted dashboard. The extension folder in the repo defaults to `http://localhost:8000`. To see session status in the popup for a password-protected Wizard, enter your Wizard sign-in password as the **Access key** and click **Save**. Live drawing uses the browser connection to the Wizard dashboard.
 
 **What it does, and what it doesn't**
 
 - When Wizard finishes a bug report, the pen draws each mark (circle, oval, box) with an animated coloured pencil on the live page and shows your comment beside it. A small chip at the top says *"Wizard marked 1 element · shown in the ball"*; its ✕ (or Esc) clears the marks.
 - Marks are pinned to the page, so they stay on their element when you scroll. They clear when the report is saved or discarded, and right before the next screenshot, so old marks never end up in a new report.
 - It only draws on the tab that is visible while you share; other tabs stay untouched.
-- It is read-only: it only receives Wizard's status from your local backend (`/ws/status`). It never captures audio, never reads or changes the page's content, and sends nothing anywhere.
+- The dashboard sends annotation coordinates to the extension within the browser. The extension draws a temporary overlay and can receive backend session status through `/ws/status` for its popup.
 - Permissions it asks for: *read and change data on all websites* (needed to place the drawing layer on whichever tab you share), *tabs* and *scripting* (to add the pen to tabs that were already open), *storage* (the backend address), *alarms* (to reconnect when the backend restarts).
 
 **Update / remove**
@@ -227,7 +227,7 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 
 **If the pencil doesn't appear**
 
-- The popup says *Not reachable*. Check the backend address and access key under **Wizard address**. If you run Wizard locally, make sure the backend is running (`.\start-backend.ps1`).
+- If the popup cannot show backend status, check the backend address and access key under **Wizard address**.
 - The tab was open before you installed the pen: click the pen icon → **Add pen to this tab**, or reload the page.
 - Some pages can't run extensions at all (`chrome://` pages, the Chrome Web Store). Marks still appear in the ball and the report.
 - The pen draws only when the screenshot matches the tab's visible area. If you shared a whole window or screen instead of a **tab**, the marks are shown in the ball only.
@@ -237,7 +237,7 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 When you click **Start session**, Wizard asks you (out loud) to pick the tab to present, opens the tab picker, and floats its ball in a small always-on-top Picture-in-Picture window over that tab. If the browser doesn't let both open from one click, use **Float over my tab** in the session panel.
 
 - Needs Chrome or Edge 116+ on desktop (Document Picture-in-Picture). Other browsers still work, without the floating ball.
-- The ball shows green rings while listening for "Hey Wizard", reacts to your voice while recording, spins while it works, plays the pencil marking on the captured screenshot (with or without the Wizard pen), and shows the conversation and each marked screenshot. Tap it to talk; **Save report** / ✕ act on the draft.
+- The ball shows green rings while listening for "Hey Wizard", reacts to your voice while recording, and shows the conversation and each marked screenshot. When live drawing is unavailable, it also plays the pencil animation in the conversation. Tap it to talk or use **Save report** or ✕ on the draft.
 - After marking, Wizard asks *"Should I save the report, or is there anything else?"* and listens without the wake word: say *"yes"* to save, *"no"* or *"don't save it"* to keep it as a draft, *"discard it"* to delete it, or describe another change.
 - It is its own window, so it is never in your screenshots. If you present through a meeting app, share your **entire screen** for viewers to see the ball.
 
@@ -351,7 +351,7 @@ If the build complains that it can't find `../extension`, open the project's **S
 
 1. Back in the Space: **Settings → Variables and secrets** → set `CORS_ORIGINS` = your Vercel address (e.g. `https://wizard-xyz.vercel.app`, no slash at the end). The Space restarts by itself.
 2. Open your Vercel address, enter your `ACCESS_PASSWORD`, and press **Start session**.
-3. **Wizard pen** (optional, for the pencil on the shared tab): download it from the start screen, install it as in [step 5](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install), and in its popup set **Wizard address** = your **backend** address (the `hf.space` one) and **Access key** = your password.
+3. **Wizard pen** (optional, for the pencil on the shared tab): download it from the start screen and install it as in [step 5](#5-wizard-pen-the-pencil-on-your-shared-tab-one-time-install). To see backend session status in its popup, enter your password under **Wizard address**.
 
 ### Updating
 

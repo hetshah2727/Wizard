@@ -20,7 +20,7 @@ export function useLocalExtension(): LocalExtension {
   useEffect(() => {
     let lastSeen = 0;
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== window || !e.data || e.data.source !== "vva-extension") return;
+      if (e.source !== window || e.data?.source !== "vva-extension" || typeof e.data.version !== "string") return;
       lastSeen = Date.now();
       setExt({ state: "present", version: String(e.data.version), connected: !!e.data.connected });
     };
@@ -103,14 +103,4 @@ export function secureUrl(): string | null {
   return base.replace(/\/$/, "") + window.location.pathname + window.location.search;
 }
 
-export const PEN_VERSION = "2.2.0";
-const MINIMUM_DRAWING_VERSION = "2.1.0";
-
-/**
- * True when this browser's Wizard pen is connected and draws the pencil marks on the shared
- * tab as well (the app and the floating ball always draw them too).
- */
-export function usePenOnTab(): boolean {
-  const ext = useLocalExtension();
-  return ext.state === "present" && ext.connected && !!ext.version && !versionLess(ext.version, MINIMUM_DRAWING_VERSION);
-}
+export const PEN_VERSION = "2.3.0";

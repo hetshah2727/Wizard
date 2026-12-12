@@ -176,7 +176,7 @@ export function boxStrokes(
   });
 }
 
-/** The pencil strokes for one annotation, in drawing order (empty for types not drawn in pencil). */
+/** The pencil strokes for one annotation, in drawing order. */
 export function pencilStrokesFor(
   a: PencilBox & { annotation_type: string },
   index1: number,
@@ -192,9 +192,22 @@ export function pencilStrokesFor(
   };
   const seed = seedFor(box.x1, box.y1, box.x2, box.y2, index1);
   if (a.annotation_type === "circle") return [loopStroke(box, stroke, seed)];
-  if (a.annotation_type === "rectangle") return boxStrokes(box, stroke, seed);
+  if (a.annotation_type === "rectangle" || a.annotation_type === "callout") return boxStrokes(box, stroke, seed);
   if (a.annotation_type === "highlight")
     return boxStrokes(box, Math.max(2, stroke - 1), seed);
+  const cx = (box.x1 + box.x2) / 2;
+  const cy = (box.y1 + box.y2) / 2;
+  if (a.annotation_type === "marker") {
+    const r = Math.max(8, stroke * 2);
+    return [loopStroke({ x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r }, stroke, seed)];
+  }
+  if (a.annotation_type === "arrow") {
+    const side = cx < imgW / 2 ? 1 : -1;
+    const edge = side === 1 ? box.x2 : box.x1;
+    const head = Math.max(8, stroke * 3);
+    const tail = Math.min(imgW, Math.max(0, edge + side * head * 4));
+    return [[[tail, cy], [edge, cy]], [[edge + side * head, cy - head / 2], [edge, cy], [edge + side * head, cy + head / 2]]];
+  }
   return [];
 }
 

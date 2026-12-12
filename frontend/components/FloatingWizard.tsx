@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgent } from "@/context/AgentContext";
-import { usePenOnTab } from "@/hooks/useEnvironment";
 import { assetUrl } from "@/services/api";
 import { Orb, STATE_META } from "./AgentStatus";
 import { StageCard } from "./CaptureStage";
@@ -141,18 +140,14 @@ function FloatingPanel() {
   const canRecord = a.listening || a.agentState === "AWAITING_CONFIRMATION" || a.agentState === "WAITING_FOR_WAKE_WORD";
   const level = a.mic.status === "active" ? a.mic.level : undefined;
   const recent = a.chat.slice(-12);
-  // while Wizard captures and marks, the ball shows the pencil run on the frozen tab; once it's
-  // delivered, the chat (with the marked screenshot) comes back and the agent asks to save
-  // The pencil always plays here, so it works for everyone; with the Wizard pen installed it also
-  // draws on the shared tab itself, at the same time.
-  const penOnTab = usePenOnTab();
+  // The capture stage hands the finished screenshot back to the conversation.
   const marking = !!a.run && a.run.phase !== "done";
-  const tip = penOnTab && a.run?.phase === "marking" ? "Marking it here and on your tab…" : hint(a);
+  const tip = a.run?.markOnTab && a.run.phase === "marking" ? "Drawing on the shared tab…" : hint(a);
   const label = a.agentState === "WAITING_FOR_WAKE_WORD" ? (a.wake.enabled ? "Listening" : "Ready") : meta.label;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [a.chat.length, busy, marking]);
+  }, [a.chat.length, busy, a.run?.phase]);
 
   const orbAt = (size: number) => <Orb mood={mood} voice={a.speechActive} speaking={a.voice.speaking} level={level} size={size} />;
   const talk = (size: number) =>
@@ -198,11 +193,6 @@ function FloatingPanel() {
         </section>
       )}
 
-      {marking && a.run ? (
-        <section className="fade-up min-h-0 flex-1 overflow-y-auto" aria-label="Marking the bug">
-          <StageCard run={a.run} onDismiss={a.dismissRun} compact />
-        </section>
-      ) : (
       <section className="glass min-h-0 flex-1 space-y-2 overflow-y-auto rounded-[22px] p-2.5" aria-label="Conversation">
         {recent.length ? (
           recent.map((t) =>
@@ -241,7 +231,9 @@ function FloatingPanel() {
             Try: “Hey Wizard, circle the Save button, it should be bigger.”
           </p>
         )}
-        {busy ? (
+        {marking && a.run && !a.run.markOnTab ? (
+          <StageCard run={a.run} onDismiss={a.dismissRun} compact />
+        ) : busy && !marking ? (
           <div className="slide-in-left flex">
             <span className="typing bubble-agent rounded-[16px] rounded-bl-md px-3 py-2 text-faint" aria-label="Wizard is working">
               <i />
@@ -252,7 +244,6 @@ function FloatingPanel() {
         ) : null}
         <div ref={endRef} />
       </section>
-      )}
 
       {a.draft ? (
         <div className="fade-up flex gap-2">

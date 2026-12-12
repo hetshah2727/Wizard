@@ -27,14 +27,14 @@ function refresh() {
     const running = r.last && r.last.type === "agent.state";
     const sharing = running && !!r.last.screen_sharing;
     set("backend", r.connected, r.connected ? "Connected" : "Not reachable");
-    $("key").placeholder = r.hasKey ? "Saved (type to replace)" : "Only for a deployed Wizard";
+    $("key").placeholder = r.hasKey ? "Saved (type to replace)" : "Optional for status in this popup";
     set("agent", running, running ? "Running" : "Stopped");
     set("sharing", sharing, sharing ? "Yes" : "No");
     set("state", null, running ? LABELS[r.last.state] || r.last.state : "—");
     $("hint").textContent = !r.connected
       ? r.hasKey
-        ? "Check that the backend is running and that the address and access key are correct."
-        : "If your Wizard requires sign-in, enter its password under Wizard address. Check the backend address there too."
+        ? "The pen draws through the Wizard dashboard. Check the address and access key below to see session status here."
+        : "The pen draws through the Wizard dashboard. Enter your Wizard password below if you also want session status here."
       : !running
         ? "Open Wizard and click Start session."
         : !sharing

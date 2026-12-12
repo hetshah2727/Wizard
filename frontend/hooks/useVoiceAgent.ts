@@ -13,9 +13,11 @@ import type {
 } from "@/lib/types";
 import type { ChatShot } from "@/components/ScreenshotMessage";
 import { FREEZE_MS, markPlan } from "@/lib/capturePlan";
+import { requestPen } from "@/lib/sharedPen";
 import { api, stripAnnotation } from "@/services/api";
 import { AgentSocket, type SocketStatus } from "@/services/websocket";
 import { useAgentVoice } from "./useAgentVoice";
+import { PEN_VERSION, useLocalExtension, versionLess } from "./useEnvironment";
 import { useMicrophone } from "./useMicrophone";
 import { type CapturedFrame, useScreenCapture } from "./useScreenCapture";
 import { useWakeWord } from "./useWakeWord";
@@ -68,6 +70,8 @@ export interface CaptureRun {
   analysis: Analysis | null;
   error: string | null;
   startedAt: number;
+  markOnTab?: boolean;
+  firstMarkIndex?: number;
 }
 
 export interface LogEntry {
@@ -114,6 +118,9 @@ export function useVoiceAgent() {
   const runRef = useRef<CaptureRun | null>(null);
   const runTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const runSeq = useRef(0);
+  const pendingShots = useRef(new Set<ChatShot>());
+  const captureRef = useRef<string | null>(null);
+  const draftCapture = useRef<{ reportId: string; captureId: string | null; count: number } | null>(null);
   const lastCmdRef = useRef<ParsedCommand | null>(null);
 
   const socketRef = useRef<AgentSocket | null>(null);
@@ -126,6 +133,9 @@ export function useVoiceAgent() {
   const toastId = useRef(0);
 
   const wake = useWakeWord(config);
+  const pen = useLocalExtension();
+  const penAvailable = useRef(false);
+  penAvailable.current = !!pen.version && !versionLess(pen.version, PEN_VERSION);
   // agent's spoken replies; tell the backend while audio plays so it ignores the mic
   const voice = useAgentVoice((playing) => socketRef.current?.send({ type: "playback", playing }));
   const wakeEnabledRef = useRef(wake.enabled);
@@ -146,6 +156,10 @@ export function useVoiceAgent() {
 
   /** Draft → saved / discarded: the report card in the conversation shows it. */
   const setShotStatus = useCallback((reportId: string, status: NonNullable<ChatShot["status"]>) => {
+    for (const shot of pendingShots.current) {
+      if (shot.reportId === reportId) shot.status = status;
+    }
+    if (penAvailable.current && status !== "draft") void requestPen({ action: "clear", reportId });
     setChat((c) =>
       c.map((t) => (t.shot && t.shot.reportId === reportId && t.shot.status !== status ? { ...t, shot: { ...t.shot, status } } : t)),
     );
@@ -242,6 +256,12 @@ export function useVoiceAgent() {
 
   useEffect(() => {
     socketRef.current?.send({ type: "session.update", screen_sharing: screen.isSharing });
+    if (!screen.isSharing) {
+      captureRef.current = null;
+      draftCapture.current = null;
+      framesRef.current.clear();
+      if (penAvailable.current) void requestPen({ action: "clear" });
+    }
   }, [screen.isSharing]);
 
   // ------------------------------------------------------------------ save / discard
@@ -315,11 +335,7 @@ export function useVoiceAgent() {
 
   // ------------------------------------------------------------------ screenshot handling
   const grabFrame = useCallback(async (): Promise<CapturedFrame> => {
-    // The Wizard pen clears its marks from the shared tab on the same event; give the tab a moment
-    // to repaint so old pencil marks never appear in the new screenshot. (The floating ball is its
-    // own window and is never in tab-capture frames.)
-    await new Promise((r) => setTimeout(r, 450));
-    const frame = await screenRef.current.captureFrame();
+    const frame = await screenRef.current.captureFrame(penAvailable.current);
     setLastShot((prev) => {
       if (prev) URL.revokeObjectURL(prev.url);
       return { url: URL.createObjectURL(frame.blob), width: frame.width, height: frame.height, at: frame.capturedAt };
@@ -331,11 +347,13 @@ export function useVoiceAgent() {
     async (requestId: string, utteranceId: string) => {
       const sid = sessionRef.current;
       if (!sid) return;
+      captureRef.current = null;
       try {
         // Prefer the frame grabbed the moment the user finished speaking this instruction.
         const pending = framesRef.current.get(utteranceId) ?? grabFrame();
         framesRef.current.delete(utteranceId);
         const frame = await pending;
+        captureRef.current = frame.penCaptureId;
         // the frame is in hand: freeze it on the capture stage while it uploads and the AI inspects it
         clearRunTimers();
         const id = ++runSeq.current;
@@ -440,58 +458,73 @@ export function useVoiceAgent() {
         case "screenshot.request":
           void handleScreenshotRequest(e.request_id, e.utterance_id);
           break;
-        case "draft.ready":
+        case "draft.ready": {
           applyDraft(e.report);
           setAnalysis(e.analysis);
-          {
-            // the AI's boxes are in: the stage marks them with the stylus, then the finished report
-            // is delivered to the chat at the exact moment the stage reveals it
-            const r = e.report;
-            const shown = e.appended ? r.annotations.slice(-1) : r.annotations; // follow-up: only the new mark
-            const plan = markPlan(shown, r.image_width, r.image_height);
-            const cur = runRef.current;
-            clearRunTimers();
-            const id = cur && (cur.phase === "capturing" || cur.phase === "inspecting") ? cur.id : ++runSeq.current;
-            setRun({
-              id,
-              phase: "marking",
-              frameUrl: cur && cur.id === id ? cur.frameUrl : null,
-              width: r.image_width,
-              height: r.image_height,
-              target: cur?.target ?? lastCmdRef.current?.target ?? null,
-              instruction: cur?.instruction || lastCmdRef.current?.comment || r.requested_change || r.transcription,
-              report: { ...r, annotations: shown },
-              analysis: e.analysis,
-              error: null,
-              startedAt: cur && cur.id === id ? cur.startedAt : Date.now(),
-            });
-            const shot = {
-              reportId: r.id,
-              title: r.title,
-              transcription: r.transcription,
-              width: r.image_width,
-              height: r.image_height,
-              originalUrl: r.original_url,
-              annotatedUrl: r.annotated_url,
-              annotations: r.annotations,
-              status: r.status === "saved" ? ("saved" as const) : ("draft" as const),
-            };
-            runTimers.current.push(
-              setTimeout(() => {
-                patchRun(id, { phase: "done" });
-                addChat("agent", "", undefined, shot);
-              }, plan.total),
+          const r = e.report;
+          const previous = draftCapture.current?.reportId === r.id ? draftCapture.current : null;
+          const captureId = captureRef.current ?? previous?.captureId ?? null;
+          captureRef.current = null;
+          draftCapture.current = { reportId: r.id, captureId, count: r.annotations.length };
+          const offset = e.appended ? previous?.count ?? Math.max(0, r.annotations.length - 1) : 0;
+          const shown = r.annotations.slice(offset);
+          const cur = runRef.current;
+          clearRunTimers();
+          const reuse = cur && (cur.phase === "capturing" || cur.phase === "inspecting") && !cur.report;
+          const id = reuse ? cur.id : ++runSeq.current;
+          const instruction = (reuse && cur.instruction) || lastCmdRef.current?.comment || r.requested_change || r.transcription;
+          setRun({
+            id,
+            phase: "inspecting",
+            frameUrl: reuse ? cur.frameUrl : null,
+            width: r.image_width,
+            height: r.image_height,
+            target: cur?.target ?? lastCmdRef.current?.target ?? null,
+            instruction,
+            report: { ...r, annotations: shown },
+            firstMarkIndex: offset + 1,
+            analysis: e.analysis,
+            error: null,
+            startedAt: reuse ? cur.startedAt : Date.now(),
+          });
+          const shot: ChatShot = {
+            reportId: r.id,
+            title: r.title,
+            transcription: r.transcription,
+            width: r.image_width,
+            height: r.image_height,
+            originalUrl: r.original_url,
+            annotatedUrl: r.annotated_url,
+            annotations: r.annotations,
+            status: r.status === "saved" ? "saved" : "draft",
+          };
+          pendingShots.current.add(shot);
+          void (async () => {
+            const live = captureId && shown.length && penAvailable.current && await screenRef.current.confirmPenCapture(captureId)
+              ? await requestPen<{ duration: number }>({
+                  action: "draw", id: captureId, marks: shown, width: r.image_width, height: r.image_height,
+                  reportId: r.id, firstIndex: offset + 1, instruction,
+                })
+              : null;
+            const markOnTab = !!live && Number.isFinite(live.duration);
+            patchRun(id, { phase: "marking", markOnTab });
+            const duration = markOnTab ? live.duration : markPlan(shown, r.image_width, r.image_height, offset + 1).total;
+            setTimeout(() => {
+              patchRun(id, { phase: "done" });
+              pendingShots.current.delete(shot);
+              addChat("agent", "", undefined, shot);
               setTimeout(() => {
                 if (runRef.current?.id === id && runRef.current.phase === "done") setRun(null);
-              }, plan.total + 12_000),
-            );
-          }
+              }, 12_000);
+            }, duration);
+          })();
           if (e.analysis && e.analysis.status !== "success") toast("warning", e.analysis.message);
           addLog(
             `${e.appended ? "Annotation added to" : "Draft"} ${e.report.id.slice(0, 8)} — ${e.report.annotations.length} annotation(s)`,
           );
           window.dispatchEvent(new CustomEvent("vva:reports-changed"));
           break;
+        }
         case "report.status":
           setShotStatus(e.report_id, e.status);
           break;

@@ -13,7 +13,7 @@ export const LEAD_MS = 350; // settle before the stylus touches down
 export interface MarkStep {
   annotation: Annotation;
   index: number; // 1-based, matches the number baked into the PNG
-  strokes: PencilStroke[]; // in image pixels; empty for arrow/marker/callout types
+  strokes: PencilStroke[]; // in image pixels
   drawAt: number; // ms from the start of marking
   drawMs: number;
   calloutAt: number;
@@ -29,18 +29,19 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function markPlan(annotations: Annotation[], width: number, height: number, reduced = prefersReducedMotion()): MarkPlan {
+export function markPlan(annotations: Annotation[], width: number, height: number, firstIndex = 1, reduced = prefersReducedMotion()): MarkPlan {
   if (reduced) {
     const steps = annotations.map((a, i) => ({
-      annotation: a, index: i + 1, strokes: [], drawAt: 0, drawMs: 0, calloutAt: 0,
+      annotation: a, index: firstIndex + i, strokes: [], drawAt: 0, drawMs: 0, calloutAt: 0,
     }));
     return { steps, revealAt: 200, total: 200 + 300 };
   }
   let t = LEAD_MS;
   const steps: MarkStep[] = annotations.map((a, i) => {
-    const strokes = pencilStrokesFor(a, i + 1, width, height);
+    const index = firstIndex + i;
+    const strokes = pencilStrokesFor(a, index, width, height);
     const drawMs = strokes.length ? STROKE_MS : 0;
-    const step = { annotation: a, index: i + 1, strokes, drawAt: t, drawMs, calloutAt: t + drawMs };
+    const step = { annotation: a, index, strokes, drawAt: t, drawMs, calloutAt: t + drawMs };
     t += drawMs + CALLOUT_MS;
     return step;
   });

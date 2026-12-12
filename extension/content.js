@@ -36,7 +36,15 @@
       }
     };
     onPing = (e) => {
-      if (e.source === window && e.data && e.data.source === "vva-page" && e.data.type === "ping") announce();
+      if (e.source !== window || e.data?.source !== "vva-page") return;
+      if (e.data.type === "ping") announce();
+      if (e.data.type === "pen-request") {
+        const { requestId, request } = e.data;
+        chrome.runtime.sendMessage({ type: "vva.bridge", request }).then(
+          (result) => window.postMessage({ source: "vva-extension", type: "pen-response", requestId, result }, location.origin),
+          () => window.postMessage({ source: "vva-extension", type: "pen-response", requestId, result: null }, location.origin),
+        );
+      }
     };
     announceTimer = setInterval(announce, 3000);
     window.addEventListener("message", onPing);
@@ -97,10 +105,8 @@
   chip.querySelector("button").addEventListener("click", () => clearMarks(true));
   (document.documentElement || document.body).appendChild(host);
 
-  let running = false;
-  let sharing = false;
-  /** the viewport at the moment Wizard grabbed the frame: marks are placed relative to it */
-  let captureView = null;
+  const views = new Map();
+  let probe = null;
   let layer = null; // { el, svg, timers[], reportId, drawn, W, H }
   let chipTimer = 0;
 
@@ -130,18 +136,18 @@
   }
 
   /** A fresh layer the size of the captured viewport, pinned where the page was scrolled then. */
-  function newLayer(reportId, W, H, view) {
+  function newLayer(owner, reportId, W, H, view) {
     clearMarks(false);
     const el = document.createElement("div");
     el.className = "layer";
-    Object.assign(el.style, { left: view.sx + "px", top: view.sy + "px", width: view.w + "px", height: view.h + "px", inset: "auto" });
+    Object.assign(el.style, { inset: "auto", left: view.sx + "px", top: view.sy + "px", width: view.w + "px", height: view.h + "px" });
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("preserveAspectRatio", "none"); // the frame is exactly this viewport
     svg.setAttribute("aria-hidden", "true");
     el.appendChild(svg);
     root.appendChild(el);
-    layer = { el, svg, timers: [], reportId, drawn: 0, W, H, defs: false };
+    layer = { el, svg, timers: [], owner, reportId, W, H, defs: false };
     return layer;
   }
 
@@ -244,87 +250,61 @@
     return t;
   }
 
-  function onDraft(m) {
-    if (!running || !sharing || document.visibilityState !== "visible") return; // only the tab on screen
-    const marks = Array.isArray(m.marks) ? m.marks : [];
-    const W = Number(m.width) || 0, H = Number(m.height) || 0;
-    if (!marks.length || !W || !H) return;
-    const view = captureView || viewNow();
-    // only when the screenshot is this tab's viewport (same shape), so marks land on the real elements
-    if (Math.abs(W / H - view.w / view.h) > 0.04) return;
-    const same = layer && layer.reportId === m.report_id && m.appended;
-    const l = same ? layer : newLayer(m.report_id, W, H, view);
-    const fresh = marks.slice(l.drawn);
-    if (!fresh.length) return;
-    const total = drawMarks(l, fresh, l.drawn + 1, m.transcription || "");
-    l.drawn = marks.length;
-    const n = marks.length;
-    showChip(`Marking ${n === 1 ? "the bug" : n + " marks"}…`);
+  function removeProbe() {
+    if (!probe) return;
+    clearTimeout(probe.timer);
+    probe.el.remove();
+    probe = null;
+  }
+
+  function showProbe({ owner, id, color, verify, expiresAt }) {
+    if (probe || Date.now() >= expiresAt) return null;
+    if (!verify && layer?.owner === owner) clearMarks(false);
+    const el = document.createElement("div");
+    el.style.cssText = `position:fixed;top:0;left:0;width:36px;height:12px;pointer-events:none;forced-color-adjust:none;background:linear-gradient(to right,#ff00ff 0 33.333%,rgb(${color.join(",")}) 33.333% 66.667%,#00ffff 66.667% 100%)`;
+    root.appendChild(el);
+    probe = { owner, id, el, timer: setTimeout(removeProbe, 5500) };
+    return viewNow();
+  }
+
+  function onDraw({ id, owner, marks, width, height, reportId, firstIndex, instruction, expiresAt }) {
+    const view = views.get(id);
+    if (Date.now() >= expiresAt || !view || view.owner !== owner || !globalThis.vvaPencil || !marks?.length || !width || !height) return null;
+    if (Math.abs((width * view.h) / (height * view.w) - 1) > 0.03 || innerWidth !== view.w || innerHeight !== view.h) return null;
+    const append = firstIndex > 1 && layer?.owner === owner && layer.reportId === reportId;
+    const l = append ? layer : newLayer(owner, reportId, width, height, view);
+    const duration = drawMarks(l, marks, firstIndex, instruction) + 200;
+    showChip("Marking on this tab…");
     l.timers.push(setTimeout(() => {
-      if (layer === l) showChip(`<b>Wizard marked ${n} ${n === 1 ? "element" : "elements"}</b>&nbsp;<small>· shown in the ball</small>`);
-    }, total + 200));
-  }
-
-  // a new frame is about to be grabbed: clear old marks so they never end up in the next screenshot
-  function beforeCapture() {
-    captureView = viewNow();
-    clearMarks(false);
-  }
-
-  function onEvent(m) {
-    if (!m || !m.type || !host.isConnected) return;
-    switch (m.type) {
-      case "agent.stopped":
-        running = false;
-        sharing = false;
-        clearMarks(true);
-        break;
-      case "agent.state":
-        running = true;
-        if (typeof m.screen_sharing === "boolean") {
-          if (sharing && !m.screen_sharing) clearMarks(true);
-          sharing = m.screen_sharing;
-        }
-        if (m.state === "CAPTURING_SCREEN") beforeCapture();
-        break;
-      case "recording.ended":
-      case "screenshot.request":
-        // the frame for a spoken instruction is grabbed right after you stop speaking
-        if (document.visibilityState === "visible") beforeCapture();
-        break;
-      case "draft.ready":
-        onDraft(m);
-        break;
-      case "report.status":
-        if (layer && m.report_id === layer.reportId) {
-          if (m.status === "saved") {
-            showChip("<b>Report saved</b>", 1800);
-            const l = layer;
-            l.timers.push(setTimeout(() => layer === l && clearMarks(true), 2200));
-          } else if (m.status === "discarded" || m.status === "deleted") clearMarks(true);
-        }
-        break;
-    }
+      if (layer === l) showChip("<b>Wizard marked the tab</b>&nbsp;<small>· screenshot in chat</small>");
+    }, duration));
+    return { duration };
   }
 
   const onKey = (e) => {
     if (e.key === "Escape" && layer) clearMarks(true);
   };
   addEventListener("keydown", onKey, true);
-  const onMsg = (m) => onEvent(m);
+  const onMsg = (m, _sender, respond) => {
+    if (!host.isConnected) return;
+    if (m.type === "vva.probe") respond(showProbe(m));
+    if (m.type === "vva.unprobe" && probe?.owner === m.owner && probe.id === m.id) {
+      removeProbe();
+      if (m.selected) {
+        views.set(m.id, { ...viewNow(), owner: m.owner });
+        if (views.size > 12) views.delete(views.keys().next().value);
+      }
+      respond(true);
+    }
+    if (m.type === "vva.draw") respond(onDraw(m));
+    if (m.type === "vva.clear" && layer?.owner === m.owner && (!m.reportId || m.reportId === layer.reportId)) clearMarks(true);
+  };
   chrome.runtime.onMessage.addListener(onMsg);
-  try {
-    chrome.runtime.sendMessage({ type: "vva.hello" }, (last) => {
-      void chrome.runtime.lastError;
-      if (last) onEvent(last);
-    });
-  } catch {
-    /* extension reloaded */
-  }
 
   window.__wizardPen = {
     dispose() {
       clearMarks(false);
+      removeProbe();
       clearInterval(announceTimer);
       if (onPing) window.removeEventListener("message", onPing);
       removeEventListener("keydown", onKey, true);

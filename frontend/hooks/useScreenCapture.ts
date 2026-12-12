@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { identifySharedTab } from "@/lib/sharedPen";
 
 export type ShareStatus = "idle" | "requesting" | "sharing" | "denied" | "unsupported" | "error";
 
@@ -9,6 +10,7 @@ export interface CapturedFrame {
   width: number;
   height: number;
   capturedAt: number;
+  penCaptureId: string | null;
 }
 
 interface ImageCaptureLike {
@@ -125,20 +127,23 @@ export function useScreenCapture(onEnded?: () => void) {
     }
   }, [cleanup]);
 
-  const captureFrame = useCallback(async (): Promise<CapturedFrame> => {
+  const captureFrame = useCallback(async (usePen = false): Promise<CapturedFrame> => {
     const s = streamRef.current;
     const track = s?.getVideoTracks()[0];
     if (!s || !track || track.readyState !== "live") throw new Error("Screen sharing is not active");
 
+    const video = videoRef.current;
+    const canIdentify = usePen && video && track.getSettings().displaySurface === "browser";
+    const penCaptureId = canIdentify ? await identifySharedTab(video) : null;
+    if (streamRef.current !== s || track.readyState !== "live") throw new Error("Screen sharing stopped during capture");
     let bitmap: ImageBitmap | null = null;
-    if (window.ImageCapture) {
+    if (!canIdentify && window.ImageCapture) {
       try {
         bitmap = await new window.ImageCapture(track).grabFrame();
       } catch {
         bitmap = null;
       }
     }
-    const video = videoRef.current;
     const width = bitmap?.width ?? video?.videoWidth ?? 0;
     const height = bitmap?.height ?? video?.videoHeight ?? 0;
     if (!width || !height) throw new Error("No video frame available yet");
@@ -157,10 +162,18 @@ export function useScreenCapture(onEnded?: () => void) {
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG encoding failed"))), "image/png"),
     );
-    return { blob, width, height, capturedAt: Date.now() };
+    return { blob, width, height, capturedAt: Date.now(), penCaptureId };
+  }, []);
+
+  const confirmPenCapture = useCallback(async (captureId: string): Promise<boolean> => {
+    const stream = streamRef.current;
+    const video = videoRef.current;
+    if (!stream || !video) return false;
+    const verified = await identifySharedTab(video, captureId).catch(() => null);
+    return !!verified && streamRef.current === stream;
   }, []);
 
   useEffect(() => cleanup, [cleanup]);
 
-  return { status, error, surface, stream, supported, start, stop, captureFrame, isSharing: status === "sharing" };
+  return { status, error, surface, stream, supported, start, stop, captureFrame, confirmPenCapture, isSharing: status === "sharing" };
 }

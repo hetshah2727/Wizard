@@ -1,9 +1,5 @@
-// Wizard pen: keeps one WebSocket to Wizard's read-only status feed and relays
-// its events to the pen in every tab, so the tab you share can draw Wizard's marks.
-// Also injects the pen into tabs that were already open before the extension was installed/reloaded.
-// The address is a setting in the popup. The version in the query string lets the Wizard app say
-// when this extension needs updating.
-importScripts("config.js");
+// The backend status connection powers the popup. Markup is routed within this browser.
+importScripts("config.js", "shared-tab.js");
 
 const { backendUrl: DEFAULT_BASE, dashboardUrl: DEFAULT_DASHBOARD } = globalThis.WIZARD_PEN_DEFAULTS;
 const VERSION = chrome.runtime.getManifest().version;
@@ -25,7 +21,6 @@ let reconnectTimer = null;
 let pingTimer = null;
 let last = { type: "agent.stopped" };
 let connected = false;
-let wasSharing = false;
 
 function dashboardUrl() {
   if (DEFAULT_DASHBOARD) return DEFAULT_DASHBOARD;
@@ -35,18 +30,9 @@ function dashboardUrl() {
   return url.href;
 }
 
-function broadcast(msg) {
-  chrome.tabs.query({}, (tabs) => {
-    for (const t of tabs) {
-      if (t.id !== undefined) chrome.tabs.sendMessage(t.id, msg).catch(() => {});
-    }
-  });
-}
-
 async function injectInto(tabId) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ["pencil.js", "content.js"] });
-    if (last) chrome.tabs.sendMessage(tabId, last).catch(() => {});
     return true;
   } catch {
     return false; // chrome:// pages, the Web Store, etc. cannot be scripted
@@ -84,11 +70,7 @@ async function connect() {
     }
     if (msg.type === "agent.state" || msg.type === "agent.stopped") {
       last = msg;
-      const sharing = msg.type === "agent.state" && !!msg.screen_sharing;
-      if (sharing && !wasSharing) injectAll(); // make sure the presented tab has the pen
-      wasSharing = sharing;
     }
-    broadcast(msg);
   };
   ws.onclose = () => {
     ws = null;
@@ -101,11 +83,7 @@ async function connect() {
 function clearStatus() {
   clearInterval(pingTimer);
   connected = false;
-  if (last.type !== "agent.stopped") {
-    last = { type: "agent.stopped" };
-    wasSharing = false;
-    broadcast(last);
-  }
+  last = { type: "agent.stopped" };
 }
 
 function scheduleReconnect() {
@@ -113,11 +91,11 @@ function scheduleReconnect() {
   reconnectTimer = setTimeout(connect, Math.min(15000, 1000 * 2 ** Math.min(retry++, 4)));
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return false;
-  if (msg.type === "vva.hello") {
-    connect();
-    sendResponse(last);
+  if (msg.type === "vva.bridge") {
+    ready.then(() => tabMessage(msg.request, sender)).then(sendResponse, () => sendResponse(null));
+    return true;
   } else if (msg.type === "vva.status") {
     ready.then(() => sendResponse({ connected, last, base, dashboardUrl: dashboardUrl(), hasKey: !!accessKey }));
     return true;

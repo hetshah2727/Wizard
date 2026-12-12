@@ -4,7 +4,6 @@ import Link from "next/link";
 import { AnimatePresence, animate, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAgent } from "@/context/AgentContext";
-import { usePenOnTab } from "@/hooks/useEnvironment";
 import { markPlan, prefersReducedMotion, type MarkStep } from "@/lib/capturePlan";
 import { strokeFor, strokeToPath } from "@/lib/pencil";
 import type { CapturePhase, CaptureRun } from "@/hooks/useVoiceAgent";
@@ -14,8 +13,7 @@ import { Alert, Camera, Check, External, Mic, Pencil, Scan, X } from "./icons";
 /*
  * The capture stage: a floating, non-blocking card in the agent app that plays the whole run on
  * the captured COPY of the shared tab — freeze → inspect → stylus marks the AI-detected element →
- * comment callout → final screenshot. The marks always play here; with the Wizard pen extension the
- * pencil also draws them on the shared tab itself, on the same timeline.
+ * comment callout → final screenshot. The extension can draw the marks on the shared tab.
  */
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -37,7 +35,7 @@ const PHASE_UI: Record<CapturePhase, { label: string; icon: React.ReactNode; ton
 
 export default function CaptureStage() {
   const { run, dismissRun } = useAgent();
-  return <CaptureStageView run={run} onDismiss={dismissRun} />;
+  return <CaptureStageView run={run?.phase === "marking" && !run.markOnTab ? null : run} onDismiss={dismissRun} />;
 }
 
 export function CaptureStageView({ run, onDismiss }: { run: CaptureRun | null; onDismiss: () => void }) {
@@ -78,10 +76,8 @@ function useElapsed(since: number, live: boolean) {
  */
 export function StageCard({ run, onDismiss, compact = false }: { run: CaptureRun; onDismiss: () => void; compact?: boolean }) {
   const working = run.phase !== "done" && run.phase !== "error";
-  // The stylus always plays in this card; with the Wizard pen it also draws on the shared tab at the same time.
-  const penOnTab = usePenOnTab();
-  const onTab = false;
-  const ui = run.phase === "marking" && penOnTab ? { ...PHASE_UI.marking, label: "Marking here and on your tab" } : PHASE_UI[run.phase];
+  const onTab = !!run.markOnTab;
+  const ui = run.phase === "marking" && onTab ? { ...PHASE_UI.marking, label: "Marking on the shared tab" } : PHASE_UI[run.phase];
   const elapsed = useElapsed(run.startedAt, working);
   const warn = run.phase === "done" && run.analysis && run.analysis.status !== "success" ? run.analysis.message : null;
 
@@ -197,18 +193,18 @@ function Viewport({ run, onTab }: { run: CaptureRun; onTab: boolean }) {
   const H = run.height || 720;
   const frame = run.frameUrl || (run.report ? assetUrl(run.report.original_url) : null);
   const finalUrl = run.report ? assetUrl(run.report.annotated_url) : null;
-  const plan = useMemo(() => (run.report ? markPlan(run.report.annotations, W, H) : null), [run.report, W, H]);
+  const plan = useMemo(() => (run.report ? markPlan(run.report.annotations, W, H, run.firstMarkIndex) : null), [run.report, run.firstMarkIndex, W, H]);
   const [revealed, setRevealed] = useState(run.phase === "done");
   const [callouts, setCallouts] = useState<number[]>(run.phase === "done" ? (plan?.steps.map((s) => s.index) ?? []) : []);
   // marking timeline (same plan the hook used to schedule the hand-off to the chat)
   useEffect(() => {
-    if (run.phase !== "marking" || !plan) return;
+    if (run.phase !== "marking" || !plan || onTab) return;
     setCallouts([]);
     setRevealed(false);
     const timers = plan.steps.map((s) => setTimeout(() => setCallouts((c) => [...c, s.index]), s.calloutAt));
     timers.push(setTimeout(() => setRevealed(true), plan.revealAt));
     return () => timers.forEach(clearTimeout);
-  }, [run.phase, plan]);
+  }, [run.phase, plan, onTab]);
 
   const scanning = run.phase === "capturing" || run.phase === "inspecting";
 
@@ -243,7 +239,7 @@ function Viewport({ run, onTab }: { run: CaptureRun; onTab: boolean }) {
             alt={`Annotated screenshot: ${run.report?.title ?? ""}`}
             className="absolute inset-0 h-full w-full object-contain"
             initial={{ opacity: 0 }}
-            animate={{ opacity: revealed ? 1 : 0, scale: revealed ? [1.015, 1] : 1 }}
+            animate={{ opacity: revealed || (onTab && run.phase === "done") ? 1 : 0, scale: revealed ? [1.015, 1] : 1 }}
             transition={{ duration: 0.8, ease: EASE }}
           />
         ) : null}

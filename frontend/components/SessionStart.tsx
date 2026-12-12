@@ -122,9 +122,9 @@ export default function SessionStart() {
               </p>
               <p className="text-[13px] text-faint">
                 {penOld
-                  ? `Version ${PEN_VERSION} uses the correct addresses for this Wizard download.`
-                  : penReady && !pen.connected
-                    ? "Open the pen’s Wizard address settings to check the connection or enter your Wizard sign-in password."
+                  ? `Update to v${PEN_VERSION} to draw on the tab you share.`
+                  : penReady
+                    ? "The pencil draws on the shared tab. Wizard puts the marked screenshot in chat."
                     : "A small Chrome extension that draws Wizard’s pencil marks right on the tab you share."}
               </p>
             </div>
