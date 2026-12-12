@@ -4,11 +4,26 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync } from "node:zlib";
+import nextEnv from "@next/env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.resolve(here, "../../extension");
 const out = path.resolve(here, "../public/wizard-pen.zip");
 const FOLDER = "wizard-pen"; // unzips into one folder, ready for "Load unpacked"
+
+const dev = process.env.npm_lifecycle_event === "predev";
+nextEnv.loadEnvConfig(path.resolve(here, ".."), dev);
+const vercelHost = process.env.VERCEL_ENV === "preview"
+  ? process.env.VERCEL_URL
+  : process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+const site = (!dev && vercelHost && `https://${vercelHost}`) || process.env.NEXT_PUBLIC_SECURE_ORIGIN;
+const origin = new URL(site || "http://localhost:3000").origin;
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const backend = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+const defaults = {
+  backendUrl: new URL(backend, origin).href.replace(/\/$/, ""),
+  dashboardUrl: site || basePath ? `${origin}${basePath}/dashboard` : null,
+};
 
 function files(dir, rel = "") {
   return readdirSync(dir)
@@ -26,7 +41,9 @@ const central = [];
 let offset = 0;
 const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1; // fixed date: reproducible zips
 for (const f of files(src)) {
-  const data = readFileSync(f.full);
+  const data = f.rel === "config.js"
+    ? Buffer.from(`globalThis.WIZARD_PEN_DEFAULTS = ${JSON.stringify(defaults)};\n`)
+    : readFileSync(f.full);
   const packed = deflateRawSync(data, { level: 9 });
   const name = Buffer.from(`${FOLDER}/${f.rel}`, "utf8");
   const crc = crc32(data);

@@ -1,18 +1,22 @@
-// Wizard pen: keeps one WebSocket to Wizard's read-only status feed (your local backend) and relays
+// Wizard pen: keeps one WebSocket to Wizard's read-only status feed and relays
 // its events to the pen in every tab, so the tab you share can draw Wizard's marks.
 // Also injects the pen into tabs that were already open before the extension was installed/reloaded.
 // The address is a setting in the popup. The version in the query string lets the Wizard app say
 // when this extension needs updating.
-const DEFAULT_BASE = "http://localhost:8000";
+importScripts("config.js");
+
+const { backendUrl: DEFAULT_BASE, dashboardUrl: DEFAULT_DASHBOARD } = globalThis.WIZARD_PEN_DEFAULTS;
 const VERSION = chrome.runtime.getManifest().version;
 let base = DEFAULT_BASE;
 let accessKey = ""; // the deployed Wizard's password (ACCESS_PASSWORD); empty for a local backend
 const statusUrl = () =>
   base.replace(/\/$/, "").replace(/^http/, "ws") + "/ws/status?v=" + VERSION +
   (accessKey ? "&key=" + encodeURIComponent(accessKey) : "");
-const ready = chrome.storage.local.get(["baseUrl", "accessKey"]).then((r) => {
-  if (r && typeof r.baseUrl === "string" && r.baseUrl) base = r.baseUrl;
-  if (r && typeof r.accessKey === "string") accessKey = r.accessKey;
+const ready = chrome.storage.local.get(["baseUrl", "accessKey", "keyBaseUrl"]).then((r) => {
+  if (typeof r.baseUrl === "string" && r.baseUrl) base = r.baseUrl;
+  // Existing installs stored a blank base for the original localhost default.
+  const keyBase = r.keyBaseUrl ?? (r.baseUrl || "http://localhost:8000");
+  if (keyBase === base && typeof r.accessKey === "string") accessKey = r.accessKey;
 });
 
 let ws = null;
@@ -22,6 +26,14 @@ let pingTimer = null;
 let last = { type: "agent.stopped" };
 let connected = false;
 let wasSharing = false;
+
+function dashboardUrl() {
+  if (DEFAULT_DASHBOARD) return DEFAULT_DASHBOARD;
+  const url = new URL(base);
+  if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.port === "8000") url.port = "3000";
+  url.pathname = url.pathname.replace(/\/$/, "") + "/dashboard";
+  return url.href;
+}
 
 function broadcast(msg) {
   chrome.tabs.query({}, (tabs) => {
@@ -79,17 +91,21 @@ async function connect() {
     broadcast(msg);
   };
   ws.onclose = () => {
-    clearInterval(pingTimer);
     ws = null;
-    connected = false;
-    if (last.type !== "agent.stopped") {
-      last = { type: "agent.stopped" };
-      wasSharing = false;
-      broadcast(last); // backend gone -> clear marks
-    }
+    clearStatus();
     scheduleReconnect();
   };
   ws.onerror = () => {};
+}
+
+function clearStatus() {
+  clearInterval(pingTimer);
+  connected = false;
+  if (last.type !== "agent.stopped") {
+    last = { type: "agent.stopped" };
+    wasSharing = false;
+    broadcast(last);
+  }
 }
 
 function scheduleReconnect() {
@@ -103,22 +119,36 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     connect();
     sendResponse(last);
   } else if (msg.type === "vva.status") {
-    connect();
-    sendResponse({ connected, last, base, defaultBase: DEFAULT_BASE, hasKey: !!accessKey });
+    ready.then(() => sendResponse({ connected, last, base, dashboardUrl: dashboardUrl(), hasKey: !!accessKey }));
+    return true;
   } else if (msg.type === "vva.setBase") {
-    const next = String(msg.base || "").trim().replace(/\/$/, "") || DEFAULT_BASE;
-    if (!/^https?:\/\//.test(next)) {
-      sendResponse({ ok: false, error: "Use an address starting with http:// or https://" });
+    let next;
+    try {
+      const value = String(msg.base || "").trim() || DEFAULT_BASE;
+      const url = new URL(value);
+      if (!/^https?:\/\//i.test(value) || url.username || url.password || url.search || url.hash) throw new Error();
+      next = url.href.replace(/\/$/, "");
+    } catch {
+      sendResponse({ ok: false, error: "Enter an http:// or https:// backend address without credentials, a query or a fragment." });
       return false;
     }
-    base = next;
-    if (typeof msg.key === "string") accessKey = msg.key.trim();
-    chrome.storage.local.set({ baseUrl: next === DEFAULT_BASE ? "" : next, accessKey }).then(() => {
-      retry = 0;
-      if (ws) ws.close(); // onclose reconnects to the new address
-      else connect();
+    ready.then(async () => {
+      const nextKey = typeof msg.key === "string" ? msg.key : next === base ? accessKey : "";
+      await chrome.storage.local.set({ baseUrl: next === DEFAULT_BASE ? "" : next, accessKey: nextKey, keyBaseUrl: next });
+      if (base !== next || accessKey !== nextKey) {
+        base = next;
+        accessKey = nextKey;
+        retry = 0;
+        if (ws) {
+          ws.onopen = ws.onmessage = ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+        clearStatus();
+      }
+      connect();
       sendResponse({ ok: true, base });
-    });
+    }).catch(() => sendResponse({ ok: false, error: "Couldn’t save Wizard settings." }));
     return true; // async response
   } else if (msg.type === "vva.inject") {
     injectInto(msg.tabId).then((ok) => sendResponse({ ok }));

@@ -15,6 +15,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 export const metadata: Metadata = {
   title: "Wizard · Voice bug reports",
   description: "Describe a UI bug out loud and get an annotated screenshot and a structured report.",
+  other: { "vva-app": "wizard" },
 };
 
 export const viewport: Viewport = {

@@ -207,10 +207,10 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 **Check that it works**
 
 - Click the Wizard pen icon: *Wizard* should say **Connected** (the backend must be running).
-- In the app, step 1 *Add the Wizard pen* shows **✓ Installed · v2.1.0**.
+- In the app, step 1 *Wizard pen* shows **✓ Installed** and the version.
 - Settings → *System status* → *Wizard pen* shows the version and *connected*.
 
-**Backend address.** The pen connects to `http://localhost:8000` by default. If your backend runs somewhere else, open the pen's popup → **Wizard address**, enter it and click **Save**.
+**Wizard address.** The download uses the app's configured backend. On Vercel, **Open Wizard** opens the hosted dashboard. The extension folder in the repo defaults to `http://localhost:8000`. If your Wizard requires a password, open the pen's popup → **Wizard address**, enter your Wizard sign-in password as the **Access key**, and click **Save**. You can also change the backend address there.
 
 **What it does, and what it doesn't**
 
@@ -227,7 +227,7 @@ Don't delete or move that folder afterwards: Chrome loads the extension from it.
 
 **If the pencil doesn't appear**
 
-- The popup says *Not reachable*: start the backend (`.\start-backend.ps1`) or fix the address under **Wizard address**.
+- The popup says *Not reachable*. Check the backend address and access key under **Wizard address**. If you run Wizard locally, make sure the backend is running (`.\start-backend.ps1`).
 - The tab was open before you installed the pen: click the pen icon → **Add pen to this tab**, or reload the page.
 - Some pages can't run extensions at all (`chrome://` pages, the Chrome Web Store). Marks still appear in the ball and the report.
 - The pen draws only when the screenshot matches the tab's visible area. If you shared a whole window or screen instead of a **tab**, the marks are shown in the ball only.

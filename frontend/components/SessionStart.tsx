@@ -118,12 +118,14 @@ export default function SessionStart() {
             <StepNumber n={1} done={penReady} />
             <div className="min-w-0 flex-1 basis-52">
               <p className="text-sm font-medium text-fg">
-                {penOld ? "Update the Wizard pen" : "Add the Wizard pen"} <span className="font-normal text-faint">· one time</span>
+                {penOld ? "Update the Wizard pen" : penReady ? "Wizard pen" : "Add the Wizard pen"}
               </p>
               <p className="text-[13px] text-faint">
                 {penOld
-                  ? `This browser has v${pen.version}; the pencil on the tab needs v${PEN_VERSION}.`
-                  : "A small Chrome extension that draws Wizard’s pencil marks right on the tab you share."}
+                  ? `Version ${PEN_VERSION} uses the correct addresses for this Wizard download.`
+                  : penReady && !pen.connected
+                    ? "Open the pen’s Wizard address settings to check the connection or enter your Wizard sign-in password."
+                    : "A small Chrome extension that draws Wizard’s pencil marks right on the tab you share."}
               </p>
             </div>
             {pen.state === "checking" ? (
@@ -138,7 +140,7 @@ export default function SessionStart() {
                   <Download size={14} /> {penOld ? "Download update" : "Download"}
                 </a>
                 <button className="btn-link text-[13px]" aria-expanded={howTo} onClick={() => setHowTo((v) => !v)}>
-                  How to install
+                  {penOld ? "How to update" : "How to install"}
                 </button>
               </span>
             )}
@@ -150,10 +152,11 @@ export default function SessionStart() {
                 <li>
                   Open <code className="text-fg">chrome://extensions</code> and turn on <b className="font-medium text-fg">Developer mode</b> (top right).
                 </li>
-                <li>
-                  Click <b className="font-medium text-fg">Load unpacked</b> and choose the <code className="text-fg">wizard-pen</code> folder.
-                  {penOld ? " To update, replace the files and click the reload ↻ button." : ""}
-                </li>
+                {penOld ? (
+                  <li>Replace the files in the folder Chrome is already using, then click Reload ↻ on the Wizard pen card.</li>
+                ) : (
+                  <li>Click <b className="font-medium text-fg">Load unpacked</b> and choose the <code className="text-fg">wizard-pen</code> folder.</li>
+                )}
               </ol>
             </Reveal>
           ) : null}

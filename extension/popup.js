@@ -3,9 +3,8 @@ const set = (id, ok, text) => {
   $(id).textContent = text;
   $(id).className = ok === null ? "muted" : ok ? "ok" : "no";
 };
-let base = "";
-let defaultBase = "";
 let addrTouched = false;
+let saving = false;
 
 const LABELS = {
   WAITING_FOR_WAKE_WORD: "Listening for “Hey Wizard”",
@@ -23,10 +22,8 @@ const LABELS = {
 
 function refresh() {
   chrome.runtime.sendMessage({ type: "vva.status" }, (r) => {
-    if (!r) return;
-    base = r.base || base;
-    defaultBase = r.defaultBase || defaultBase;
-    if (!addrTouched) $("base").value = base;
+    if (chrome.runtime.lastError || !r) return;
+    if (!addrTouched && !saving) $("base").value = r.base;
     const running = r.last && r.last.type === "agent.state";
     const sharing = running && !!r.last.screen_sharing;
     set("backend", r.connected, r.connected ? "Connected" : "Not reachable");
@@ -35,7 +32,9 @@ function refresh() {
     set("sharing", sharing, sharing ? "Yes" : "No");
     set("state", null, running ? LABELS[r.last.state] || r.last.state : "—");
     $("hint").textContent = !r.connected
-      ? "Can’t reach Wizard. Is the backend running? Check the address and access key under “Wizard address” below."
+      ? r.hasKey
+        ? "Check that the backend is running and that the address and access key are correct."
+        : "If your Wizard requires sign-in, enter its password under Wizard address. Check the backend address there too."
       : !running
         ? "Open Wizard and click Start session."
         : !sharing
@@ -50,19 +49,22 @@ $("inject").addEventListener("click", async () => {
     $("hint").textContent = r && r.ok ? "Pen added to this tab." : "This page can’t run extensions (e.g. chrome:// pages).";
   });
 });
-// The app's address: locally the backend is on :8000 and the app on :3000; when both are served
-// from one address (behind a proxy), the app is at that same address.
-function appUrl() {
-  const b = (base || defaultBase).replace(/\/$/, "");
-  return (/^https?:\/\/(localhost|127\.0\.0\.1):8000$/.test(b) ? b.replace(":8000", ":3000") : b) + "/dashboard";
-}
-$("open").addEventListener("click", () => chrome.tabs.create({ url: appUrl() }));
+$("open").addEventListener("click", async () => {
+  try {
+    const { dashboardUrl } = await chrome.runtime.sendMessage({ type: "vva.status" });
+    await chrome.tabs.create({ url: dashboardUrl });
+  } catch {
+    $("hint").textContent = "Couldn’t open Wizard. Try reopening the pen popup.";
+  }
+});
 
 function saveBase(value, key) {
+  if (saving) return;
+  saving = true;
   chrome.runtime.sendMessage({ type: "vva.setBase", base: value, key }, (r) => {
-    if (r && r.ok) {
+    saving = false;
+    if (!chrome.runtime.lastError && r && r.ok) {
       addrTouched = false;
-      base = r.base;
       $("base").value = r.base;
       $("key").value = "";
       $("addrMsg").textContent = "Saved. Reconnecting…";
