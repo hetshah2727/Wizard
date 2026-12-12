@@ -140,7 +140,11 @@
           const edge = side === 1 ? box.x2 : box.x1;
           const head = Math.max(8, stroke * 3);
           const tail = Math.min(imgW, Math.max(0, edge + side * head * 4));
-          return [[[tail, cy], [edge, cy]], [[edge + side * head, cy - head / 2], [edge, cy], [edge + side * head, cy + head / 2]]];
+          const tip = [edge, cy, 1];
+          return [
+              [[tail, cy, 1], tip],
+              [[edge + side * head, cy - head / 2, 1], tip, [edge + side * head, cy + head / 2, 1]],
+          ];
       }
       return [];
   }

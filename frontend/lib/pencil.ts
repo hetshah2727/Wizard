@@ -1,5 +1,4 @@
-// Coloured-pencil stroke geometry. A 1:1 port of backend/annotation/pencil.py (same PRNG, same
-// seed): the draw-on animation in the chat traces exactly the loop that is baked into the PNG.
+// The circle and box strokes share the backend pencil renderer's geometry and random seed.
 
 export type PencilPoint = [x: number, y: number, pressure: number];
 export type PencilStroke = PencilPoint[];
@@ -206,7 +205,11 @@ export function pencilStrokesFor(
     const edge = side === 1 ? box.x2 : box.x1;
     const head = Math.max(8, stroke * 3);
     const tail = Math.min(imgW, Math.max(0, edge + side * head * 4));
-    return [[[tail, cy], [edge, cy]], [[edge + side * head, cy - head / 2], [edge, cy], [edge + side * head, cy + head / 2]]];
+    const tip: PencilPoint = [edge, cy, 1];
+    return [
+      [[tail, cy, 1], tip],
+      [[edge + side * head, cy - head / 2, 1], tip, [edge + side * head, cy + head / 2, 1]],
+    ];
   }
   return [];
 }
